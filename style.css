@@ -166,7 +166,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
 }
 .about-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 7vw; align-items: start; }
 .about-layout h2 { font-size: clamp(2.6rem, 5vw, 4.4rem); }
-.about-copy p { color: var(--muted); font-size: .98rem; line-height: 1.9; }
+.about-copy p { color: var(--muted); font-size: 1rem; line-height: 1.9; }
 .about-copy .text-link { display: inline-block; margin-top: 6px; }
 .proof-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 80px; }
 .proof-card { display: flex; min-height: 140px; align-items: center; gap: 19px; padding: 26px; border: 1px solid var(--line); background: var(--surface); transition: transform .35s cubic-bezier(.2, .75, .25, 1), border-color .35s ease; }
@@ -189,7 +189,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
 .skill-index { color: var(--muted); font-size: .62rem; }
 .skill-symbol { display: block; margin: 34px 0 26px; color: var(--accent); font-family: var(--font-mono); font-size: 1.7rem; }
 .skill-card h3 { margin-bottom: 12px; font-size: 1.25rem; }
-.skill-card > p { min-height: 51px; margin-bottom: 20px; color: var(--muted); font-size: .82rem; }
+.skill-card > p { min-height: 51px; margin-bottom: 20px; color: var(--muted); font-size: .85rem; }
 .skill-tags { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
 .skill-tags li { padding: 5px 9px; border: 1px solid var(--line); color: #d0d2c7; font: .62rem var(--font-mono); }
 
@@ -228,7 +228,7 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
 .work-featured .work-details { justify-content: center; padding: 40px clamp(25px, 5vw, 65px); }
 .work-category { display: block; margin-bottom: 12px; color: var(--accent); font-size: .6rem; }
 .work-details h3 { margin-bottom: 13px; }
-.work-details > p { margin-bottom: 28px; color: var(--muted); font-size: .84rem; line-height: 1.8; }
+.work-details > p { margin-bottom: 28px; color: var(--muted); font-size: .88rem; line-height: 1.8; }
 .work-footer { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 16px; border-top: 1px solid var(--line); }
 .work-tools { color: var(--muted); font-size: .56rem; letter-spacing: .08em; }
 .work-link { color: var(--ink); text-decoration: none; white-space: nowrap; font-size: .74rem; font-weight: 700; }
@@ -321,6 +321,12 @@ main { max-width: var(--max); margin: 0 auto; padding: 0 32px; }
 
 /* Pause animasi infinite saat hero off-screen — JS menambah .anims-paused */
 .anims-paused, .anims-paused::before, .anims-paused::after { animation-play-state: paused !important; }
+
+/* Tablet 761–1024px: kolom menyempit — kunci headline & email agar tidak wrap */
+@media (max-width: 1024px) and (min-width: 761px) {
+  .hero h1 { font-size: clamp(3.2rem, 6.2vw, 4.2rem); }
+  .contact-email { font-size: 1.35rem; }
+}
 
 @media (max-width: 760px) {
   .site-header { min-height: 68px; gap: 12px; padding: 0 20px; }
