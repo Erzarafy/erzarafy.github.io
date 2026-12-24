@@ -637,11 +637,12 @@ async function kirimRekaman(blob,mime){
     speak('Aktifkan AI Gemini dulu ya, biar aku bisa dengar perintahmu.');
     return;
   }
-  status('AI lagi dengarin perintahmu...');
+  status('Rekaman masuk '+Math.round(blob.size/1024)+' KB format '+(mime||'tidak dikenal')+'. Mengubah format...');
   try{
     let audio,mimeKirim='audio/wav';
     try{
       const wav=await blobToWavBase64(blob);
+      status('Suara terdeteksi, keras puncak '+wav.peak.toFixed(2)+', durasi '+wav.durasi.toFixed(1)+' detik. Mengirim ke AI...');
       if(wav.peak<0.01){
         status('Rekaman masuk tapi suaranya kosong. Bicara lebih dekat ke HP, jangan ketuk berhenti terlalu cepat.');
         speak('Rekamannya kosong, suaramu tidak masuk. Coba bicara lebih dekat ya.');
@@ -649,6 +650,7 @@ async function kirimRekaman(blob,mime){
       }
       audio=wav.base64;
     }catch(e){
+      status('Ubah format gagal ('+(e&&e.message||e)+'), kirim format asli ke AI...');
       audio=await blobToBase64(blob);
       mimeKirim=(mime||'audio/mp4').split(';')[0];
     }
@@ -660,7 +662,8 @@ async function kirimRekaman(blob,mime){
       lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
     })});
     const d=await r.json().catch(()=>({}));
-    if(!r.ok){status(d.error||'AI gagal dengar, coba lagi');speak(d.error||'Aku gagal dengar, coba lagi ya.');return;}
+    if(!r.ok){status((d.error||'AI gagal dengar')+' | '+(d.detail||'').slice(0,180));speak(d.error||'Aku gagal dengar, coba lagi ya.');return;}
+    status('AI dengar: "'+(d.teks||'(kosong)')+'" aksi '+d.aksi);
     handleAiResult(d,'');
   }catch(e){
     status('Rekaman gagal dikirim, cek koneksi internet lalu coba lagi');
@@ -719,7 +722,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan.';
+if(!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v3)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
