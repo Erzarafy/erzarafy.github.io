@@ -1094,19 +1094,38 @@ function pengingatSuara(teks,menit){
 }
 
 /* ---------- Layar HP tetap menyala selama web dibuka ---------- */
-let screenWakeLock=null;
+let screenWakeLock=null,noSleepVideo=null;
 async function jagaLayarNyala(){
+  let berhasil=false;
   try{
     if('wakeLock' in navigator){
       screenWakeLock=await navigator.wakeLock.request('screen');
-      status('Layar dijaga tetap menyala selama web ini dibuka, Bos.');
+      berhasil=true;
     }
-  }catch(e){status('HP menolak jaga layar, Bos. Matikan kunci otomatis di pengaturan layar ya.');}
+  }catch(e){}
+  if(!berhasil){
+    try{
+      if(!noSleepVideo){
+        const c=document.createElement('canvas');c.width=2;c.height=2;
+        const ctx=c.getContext('2d');ctx.fillStyle='#000';ctx.fillRect(0,0,2,2);
+        noSleepVideo=document.createElement('video');
+        noSleepVideo.muted=true;noSleepVideo.loop=true;
+        noSleepVideo.setAttribute('playsinline','');noSleepVideo.setAttribute('muted','');
+        noSleepVideo.style.cssText='position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;bottom:0;right:0';
+        noSleepVideo.srcObject=c.captureStream(1);
+        document.body.appendChild(noSleepVideo);
+        setInterval(()=>{ctx.fillStyle=ctx.fillStyle==='#000000'?'#010101':'#000';ctx.fillRect(0,0,2,2);},1000);
+      }
+      await noSleepVideo.play();
+      berhasil=true;
+    }catch(e){}
+  }
+  status(berhasil?'Layar dijaga tetap menyala selama web ini dibuka, Bos.':'HP menolak jaga layar, Bos. Matikan kunci otomatis di pengaturan layar ya.');
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible')jagaLayarNyala();
 });
-document.addEventListener('pointerdown',jagaLayarNyala,{once:true});
+document.addEventListener('pointerdown',jagaLayarNyala);
 jagaLayarNyala();
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
@@ -1420,7 +1439,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v29)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v30)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
