@@ -566,30 +566,101 @@ async function aiCommand(raw){
     })});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){status(d.error||'AI gagal menjawab, coba lagi');speak(d.error||'AI gagal menjawab, coba lagi ya.');return;}
-    if(d.pesan)status(d.pesan);
-    const run=()=>{
-      if(d.aksi==='play'&&d.id)playItem(d.id);
-      else if(d.aksi==='next')step(1);
-      else if(d.aksi==='prev')step(-1);
-      else if(d.aksi==='resume'){if(!playing)togglePlay();}
-      else if(d.aksi==='shuffle')$('btnShuffle').click();
-      else if(d.aksi==='repeat')$('btnRepeat').click();
-    };
-    if(d.aksi==='cari'){cariLagu(d.query||raw);return;}
-    if(d.aksi==='pause'){if(playing)togglePlay();speak(d.pesan||'Oke, kujeda dulu.');}
-    else if(d.pesan)speakThen(d.pesan,run);
-    else run();
+    handleAiResult(d,raw);
   }catch(e){
     status('AI tidak terjangkau, cek koneksi internet lalu coba lagi');
   }
 }
 refreshAiBtn();
-function startVoice(){
-  if(!SR){
-    status('Browser ini tidak mendukung perintah suara di halaman web. Pakai tombol putar di sini, atau bicara langsung ke Budi lewat WhatsApp di bawah tombol suara.');
-    toast('Perintah suara tidak didukung browser ini');
+function handleAiResult(d,raw){
+  if(d.teks)status('Kamu bilang: "'+d.teks+'"');
+  if(d.pesan)status(d.pesan);
+  const run=()=>{
+    if(d.aksi==='play'&&d.id)playItem(d.id);
+    else if(d.aksi==='next')step(1);
+    else if(d.aksi==='prev')step(-1);
+    else if(d.aksi==='resume'){if(!playing)togglePlay();}
+    else if(d.aksi==='shuffle')$('btnShuffle').click();
+    else if(d.aksi==='repeat')$('btnRepeat').click();
+  };
+  if(d.aksi==='pilih'&&d.nomor&&pendingOptions[d.nomor-1]){pickOption(d.nomor-1);return;}
+  if(d.aksi==='cari'){cariLagu(d.query||d.teks||raw||'');return;}
+  if(d.aksi==='pause'){if(playing)togglePlay();speak(d.pesan||'Oke, kujeda dulu.');}
+  else if(d.pesan)speakThen(d.pesan,run);
+  else run();
+}
+/* iPhone: Safari dan Chrome iOS tidak punya pengenal suara bawaan halaman web,
+   jadi suara direkam lalu Gemini yang mendengarkan dan memutuskan aksinya. */
+const SUARA_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/suara';
+let recorder=null,recStream=null,recChunks=[],recTimer=null;
+function blobToBase64(blob){
+  return new Promise((resolve,reject)=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result).split(',')[1]||'');
+    r.onerror=reject;
+    r.readAsDataURL(blob);
+  });
+}
+async function kirimRekaman(blob,mime){
+  if(!aiPin()){
+    status('Perintah suara di iPhone butuh AI Gemini. Ketuk "Aktifkan AI Gemini", masukkan PIN sekali.');
+    speak('Aktifkan AI Gemini dulu ya, biar aku bisa dengar perintahmu.');
     return;
   }
+  status('AI lagi dengarin perintahmu...');
+  try{
+    const audio=await blobToBase64(blob);
+    const cur=items.find(i=>i.id===currentId);
+    const r=await fetch(SUARA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      pin:aiPin(),audio,mime:(mime||'audio/mp4').split(';')[0],
+      sekarang:cur?cur.title:'',
+      opsi:pendingOptions.map((p,i)=>(i+1)+'. '+p.judul+' · '+p.kanal).join(' | '),
+      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
+    })});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){status(d.error||'AI gagal dengar, coba lagi');speak(d.error||'Aku gagal dengar, coba lagi ya.');return;}
+    handleAiResult(d,'');
+  }catch(e){
+    status('Rekaman gagal dikirim, cek koneksi internet lalu coba lagi');
+    speak('Rekamannya gagal terkirim, cek koneksi ya.');
+  }
+}
+async function startRecording(){
+  if(recorder&&recorder.state==='recording'){recorder.stop();return;}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia||typeof MediaRecorder==='undefined'){
+    status('Browser ini tidak bisa merekam suara di halaman web. Pakai tombol putar di sini, atau bicara langsung ke Budi lewat WhatsApp.');
+    return;
+  }
+  if('speechSynthesis' in window)speechSynthesis.cancel();
+  pauseCurrent();
+  try{
+    recStream=await navigator.mediaDevices.getUserMedia({audio:true});
+  }catch(e){
+    status('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan Safari, lalu ketuk tombol suara lagi.');
+    speak('Izin mikrofonnya ditolak. Izinkan dulu di pengaturan Safari ya.');
+    return;
+  }
+  const mime=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg'].find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}})||'';
+  recChunks=[];
+  recorder=mime?new MediaRecorder(recStream,{mimeType:mime}):new MediaRecorder(recStream);
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)recChunks.push(e.data);};
+  recorder.onstop=()=>{
+    clearTimeout(recTimer);
+    listening=false;$('btnMic').classList.remove('listening');
+    $('micHint').textContent='Ketuk, lalu bilang: "putar", "jeda", "berikutnya", atau judul lagu';
+    if(recStream)recStream.getTracks().forEach(t=>t.stop());
+    const blob=new Blob(recChunks,{type:recorder.mimeType||mime||'audio/mp4'});
+    if(blob.size<1200){status('Suara tidak terdengar. Ketuk tombol suara, lalu bicara lebih dekat ke HP.');speak('Suaranya tidak terdengar, coba lebih dekat ya.');return;}
+    kirimRekaman(blob,recorder.mimeType||mime);
+  };
+  recorder.start();
+  listening=true;$('btnMic').classList.add('listening');
+  $('micHint').textContent='Merekam... bicara sekarang, ketuk lagi untuk berhenti';
+  status('Merekam, bicara sekarang. Ketuk tombol suara lagi bila sudah selesai, atau tunggu enam detik.');
+  recTimer=setTimeout(()=>{if(recorder&&recorder.state==='recording')recorder.stop();},6000);
+}
+function startVoice(){
+  if(!SR){startRecording();return;}
   if(listening&&rec){rec.stop();return;}
   if('speechSynthesis' in window)speechSynthesis.cancel();
   rec=new SR();
@@ -606,7 +677,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(!SR)$('micHint').textContent='Browser ini belum mendukung suara, pakai WhatsApp ke Budi di bawah';
+if(!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan.';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
