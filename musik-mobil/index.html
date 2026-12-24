@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1226">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Musik Mobil">
+<meta name="robots" content="noindex, nofollow">
+<title>Musik Mobil Erza</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<style>
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+:root{--bg:#0b1226;--card:rgba(255,255,255,.07);--line:rgba(255,255,255,.14);--txt:#eef2ff;--mut:#aab8dd;--acc:#fbbf24;--blue:#2563eb}
+body{background:linear-gradient(165deg,#0b1226 0%,#101c3f 55%,#1b2a5e 100%);color:var(--txt);font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;min-height:100dvh}
+.wrap{max-width:520px;margin:0 auto;padding:26px 20px 118px}
+.tag{font-size:11px;letter-spacing:2.5px;font-weight:700;text-transform:uppercase;color:#8fb3ff}
+h1{font-size:31px;line-height:1.12;letter-spacing:-.5px;margin-top:10px}
+.sub{font-size:14.5px;color:var(--mut);line-height:1.5;margin-top:9px}
+.now{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:28px;padding:18px}
+.stage{height:205px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#f59e0b,#ef4444 55%,#8b5cf6);position:relative}
+.stage .art{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:18px;background-size:cover;background-position:center}
+.stage .art::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.62))}
+.stage .art b{position:relative;font-size:23px;line-height:1.2}
+.stage .art span{position:relative;font-size:13.5px;opacity:.9;margin-top:4px}
+#yt{position:absolute;inset:0;width:100%;height:100%;border:0;display:none}
+.stage.yt #yt{display:block}
+.stage.yt .art{display:none}
+.bar{height:8px;background:rgba(255,255,255,.2);border-radius:99px;margin:18px 0 8px;cursor:pointer;position:relative}
+.bar i{display:block;width:0;height:100%;background:var(--acc);border-radius:99px;pointer-events:none}
+.time{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}
+.ctrl{display:flex;align-items:center;justify-content:center;gap:22px;margin-top:12px}
+.ctrl button{background:none;border:0;color:#fff;font-size:32px;cursor:pointer;width:56px;height:56px}
+.ctrl .play{background:var(--acc);color:#1a1205;width:78px;height:78px;border-radius:50%;font-size:30px;box-shadow:0 12px 30px rgba(251,191,36,.35)}
+.ctrl .mini{font-size:19px;opacity:.55;width:44px}
+.ctrl .mini.on{opacity:1;color:var(--acc)}
+.status{margin-top:14px;font-size:13.5px;color:var(--mut);text-align:center;min-height:20px;line-height:1.45}
+.mic{margin-top:16px;width:100%;padding:20px;border-radius:24px;border:0;background:var(--blue);color:#fff;font-size:18px;font-weight:800;cursor:pointer}
+.mic small{display:block;font-weight:500;font-size:13px;opacity:.88;margin-top:4px}
+.mic.listening{background:#dc2626;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{filter:brightness(1.35)}}
+.wa{display:block;text-align:center;margin-top:10px;color:#93c5fd;font-size:13.5px;font-weight:600;text-decoration:none;padding:6px}
+.row{display:flex;gap:10px;margin-top:12px}
+.row button{flex:1;padding:16px 6px;border-radius:18px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.06);color:#fff;font-weight:700;font-size:13px;cursor:pointer;line-height:1.35}
+h2{font-size:18px;margin:30px 0 6px}
+.search{width:100%;padding:15px 18px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font-size:15px;margin:10px 0 4px;outline:none}
+.search::placeholder{color:#7f8fb8}
+.song{display:flex;align-items:center;gap:13px;padding:13px 6px;border-bottom:1px solid rgba(255,255,255,.09);cursor:pointer;border-radius:14px}
+.song.active{background:rgba(251,191,36,.1)}
+.cover{width:54px;height:54px;border-radius:15px;flex:none;display:flex;align-items:center;justify-content:center;font-size:22px;color:#fff;background-size:cover;background-position:center}
+.song b{font-size:15px;display:block;line-height:1.3}
+.song span{font-size:13px;color:var(--mut)}
+.song .del{margin-left:auto;background:none;border:0;color:#7f8fb8;font-size:19px;padding:10px;cursor:pointer;flex:none}
+.empty{border:1.5px dashed rgba(255,255,255,.25);border-radius:20px;padding:24px 18px;text-align:center;color:var(--mut);font-size:14.5px;line-height:1.6;margin-top:14px}
+.note{font-size:12.5px;color:#7f8fb8;line-height:1.6;margin-top:22px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:rgba(8,12,28,.94);backdrop-filter:blur(12px);border-top:1px solid rgba(255,255,255,.12);display:flex;justify-content:space-around;padding:13px 10px calc(13px + env(safe-area-inset-bottom));font-size:12px;font-weight:600;z-index:20}
+.nav a{color:#fff;text-decoration:none;text-align:center;opacity:.55}
+.nav a.act{opacity:1}
+.nav i{display:block;font-style:normal;font-size:21px;margin-bottom:3px}
+.modal{position:fixed;inset:0;background:rgba(4,7,18,.78);display:none;align-items:flex-end;justify-content:center;z-index:30}
+.modal.on{display:flex}
+.sheet{background:#131f45;border:1px solid var(--line);border-radius:26px 26px 0 0;padding:24px 22px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:520px}
+.sheet h3{font-size:20px;margin-bottom:8px}
+.sheet p{font-size:14px;color:var(--mut);line-height:1.55}
+.sheet input{width:100%;padding:16px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:#fff;font-size:15px;margin:16px 0 12px;outline:none}
+.sheet .go{width:100%;padding:17px;border-radius:18px;border:0;background:var(--acc);color:#1a1205;font-size:16px;font-weight:800;cursor:pointer}
+.sheet .cancel{width:100%;padding:14px;border-radius:18px;border:0;background:none;color:var(--mut);font-size:15px;font-weight:600;cursor:pointer;margin-top:4px}
+.toast{position:fixed;left:50%;transform:translateX(-50%) translateY(20px);bottom:104px;background:#fff;color:#111827;padding:13px 20px;border-radius:999px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:40;max-width:92vw;text-align:center}
+.toast.on{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){.mic.listening{animation:none}}
+</style>
+</head>
+<body>
+<div class="wrap" id="beranda">
+  <div class="tag">Dashboard Mobil</div>
+  <h1 id="sapa">Halo, Erza.</h1>
+  <p class="sub">Radio mobil boleh rusak. Musiknya tetap jalan dari sini, diputar di dalam web ini.</p>
+
+  <div class="now">
+    <div class="stage" id="stage">
+      <div class="art" id="art"><b id="nowTitle">Belum ada lagu</b><span id="nowSub">Impor dari YouTube atau upload MP3 kamu</span></div>
+      <div id="yt"></div>
+    </div>
+    <div class="bar" id="bar"><i id="fill"></i></div>
+    <div class="time"><span id="tCur">0:00</span><span id="tDur">0:00</span></div>
+    <div class="ctrl">
+      <button class="mini" id="btnShuffle" title="Acak" aria-label="Acak">⇄</button>
+      <button id="btnPrev" aria-label="Sebelumnya">⏮</button>
+      <button class="play" id="btnPlay" aria-label="Putar atau jeda">▶</button>
+      <button id="btnNext" aria-label="Berikutnya">⏭</button>
+      <button class="mini" id="btnRepeat" title="Ulangi" aria-label="Ulangi">↻</button>
+    </div>
+    <div class="status" id="status">Ketuk lagu di daftar, atau impor lagu pertamamu.</div>
+  </div>
+
+  <button class="mic" id="btnMic">Bicara perintah<small id="micHint">Ketuk, lalu bilang: "putar", "jeda", "berikutnya", atau judul lagu</small></button>
+  <a class="wa" href="https://wa.me/hatch/link" target="_blank" rel="noopener">Atau bicara langsung ke Budi lewat WhatsApp</a>
+
+  <div class="row">
+    <button id="btnImpSong">＋ Impor Lagu<br>YouTube</button>
+    <button id="btnImpList">≣ Impor Playlist<br>YouTube</button>
+    <button id="btnUpload">⬆ Upload MP3<br>maks 100 MB</button>
+  </div>
+  <input type="file" id="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
+
+  <h2 id="lagu">Lagu kamu</h2>
+  <input class="search" id="search" type="search" placeholder="Cari judul lagu">
+  <div id="list"></div>
+  <div class="empty" id="empty">Daftar masih kosong.<br>Tempel link YouTube sekali lewat tombol impor, sesudah itu lagunya diputar di dalam web ini. Atau upload MP3 milikmu, maksimal 100 MB per lagu.</div>
+
+  <p class="note">Lagu YouTube diputar lewat player resmi YouTube yang tertanam di halaman ini, jadi iklan mengikuti akun dan videonya. MP3 upload tersimpan di perangkat ini saja dan diputar tanpa iklan. Tambahkan halaman ini ke Home Screen iPhone supaya terasa seperti aplikasi: tombol Bagikan di Safari, lalu "Tambahkan ke Layar Utama".</p>
+</div>
+
+<nav class="nav">
+  <a href="#beranda" class="act"><i>⌂</i>Beranda</a>
+  <a href="#lagu"><i>♪</i>Lagu</a>
+  <a href="#" id="navMic"><i>●</i>Suara</a>
+  <a href="#lagu"><i>☰</i>Playlist</a>
+</nav>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <h3 id="modalTitle">Impor dari YouTube</h3>
+    <p id="modalText">Tempel linknya di sini. Link hanya dipakai sekali saat impor, sesudah itu lagunya diputar di dalam web ini.</p>
+    <input id="modalInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=..." autocomplete="off">
+    <button class="go" id="modalGo">Impor dan putar</button>
+    <button class="cancel" id="modalCancel">Batal</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<audio id="audio" preload="metadata"></audio>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const LS='musik-mobil-items-v1';
+let items=[];            // {id,type,title,sub,videoId,playlistId,thumb}
+let uploads=new Map();   // id -> {blob,title}
+let currentId=null, playing=false, shuffle=false, repeat=false;
+let ytPlayer=null, ytReady=false, ytPending=null, tick=null;
+const audio=$('audio');
+
+/* ---------- sapaan ---------- */
+(()=>{const h=new Date().getHours();const s=h<11?'Selamat pagi':h<15?'Selamat siang':h<19?'Selamat sore':'Selamat malam';$('sapa').textContent=s+', Erza.';})();
+
+/* ---------- toast & status ---------- */
+let toastT=null;
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3200);}
+function status(msg){$('status').textContent=msg;}
+
+/* ---------- penyimpanan daftar YouTube ---------- */
+function saveList(){try{localStorage.setItem(LS,JSON.stringify(items.filter(i=>i.type!=='upload')));}catch(e){}}
+function loadList(){try{items=JSON.parse(localStorage.getItem(LS)||'[]');}catch(e){items=[];}}
+
+/* ---------- IndexedDB untuk upload ---------- */
+function idb(){return new Promise((res,rej)=>{const r=indexedDB.open('musik-mobil',1);r.onupgradeneeded=()=>r.result.createObjectStore('tracks',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);});}
+async function idbAll(){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('tracks').objectStore('tracks').getAll();q.onsuccess=()=>res(q.result||[]);q.onerror=()=>rej(q.error);});}
+async function idbPut(rec){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('tracks','readwrite').objectStore('tracks').put(rec);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+async function idbDel(id){const db=await idb();return new Promise((res,rej)=>{const q=db.transaction('tracks','readwrite').objectStore('tracks').delete(id);q.onsuccess=()=>res();q.onerror=()=>rej(q.error);});}
+
+/* ---------- daftar lagu ---------- */
+const covers={youtube:'#b91c1c',playlist:'#0f766e',upload:'#d97706'};
+const icons={youtube:'▶',playlist:'≣',upload:'♪'};
+function render(){
+  const q=($('search').value||'').toLowerCase();
+  const list=$('list');list.innerHTML='';
+  const shown=items.filter(i=>i.title.toLowerCase().includes(q));
+  $('empty').style.display=items.length?'none':'block';
+  if(items.length&&!shown.length){list.innerHTML='<div class="empty">Tidak ada lagu dengan judul itu.</div>';return;}
+  shown.forEach(it=>{
+    const d=document.createElement('div');
+    d.className='song'+(it.id===currentId?' active':'');
+    const cov=document.createElement('div');cov.className='cover';
+    if(it.thumb){cov.style.backgroundImage='url('+it.thumb+')';}else{cov.style.background=covers[it.type];cov.textContent=icons[it.type];}
+    const mid=document.createElement('div');
+    const b=document.createElement('b');b.textContent=it.title;
+    const s=document.createElement('span');s.textContent=it.sub;
+    mid.append(b,s);
+    const del=document.createElement('button');del.className='del';del.textContent='×';del.title='Hapus dari daftar';
+    del.onclick=async e=>{e.stopPropagation();await removeItem(it.id);};
+    d.append(cov,mid,del);
+    d.onclick=()=>playItem(it.id);
+    list.appendChild(d);
+  });
+}
+async function removeItem(id){
+  if(id===currentId)stopAll();
+  items=items.filter(i=>i.id!==id);
+  if(uploads.has(id)){uploads.delete(id);try{await idbDel(id);}catch(e){}}
+  saveList();render();toast('Dihapus dari daftar');
+}
+
+/* ---------- player umum ---------- */
+function fmt(sec){if(!isFinite(sec)||sec<0)return'0:00';sec=Math.floor(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
+function setPlayingUI(){ $('btnPlay').textContent=playing?'❚❚':'▶'; }
+function current(){return items.find(i=>i.id===currentId)||null;}
+function stopAll(){
+  playing=false;setPlayingUI();clearInterval(tick);
+  audio.pause();
+  if(ytPlayer&&ytReady){try{ytPlayer.stopVideo();}catch(e){}}
+  $('stage').classList.remove('yt');
+}
+function showNow(it){
+  $('nowTitle').textContent=it.title;
+  $('nowSub').textContent=it.sub;
+  const art=$('art');
+  art.style.backgroundImage=it.thumb?'url('+it.thumb+')':'';
+  document.title='▶ '+it.title+' · Musik Mobil';
+}
+function startTick(getCur,getDur){
+  clearInterval(tick);
+  tick=setInterval(()=>{
+    const cur=getCur(),dur=getDur();
+    $('tCur').textContent=fmt(cur);$('tDur').textContent=fmt(dur);
+    $('fill').style.width=(dur>0?Math.min(100,cur/dur*100):0)+'%';
+  },500);
+}
+
+function playItem(id){
+  const it=items.find(i=>i.id===id);if(!it)return;
+  currentId=id;showNow(it);render();
+  if(it.type==='upload'){
+    if(ytPlayer&&ytReady){try{ytPlayer.stopVideo();}catch(e){}}
+    $('stage').classList.remove('yt');
+    const rec=uploads.get(id);
+    if(!rec){status('File lagu ini tidak ditemukan di perangkat ini. Upload ulang ya.');return;}
+    if(audio.dataset.id!==id){audio.src=URL.createObjectURL(rec.blob);audio.dataset.id=id;}
+    audio.play().then(()=>{playing=true;setPlayingUI();status('Memutar '+it.title);}).catch(()=>status('Ketuk tombol putar untuk mulai.'));
+    startTick(()=>audio.currentTime,()=>audio.duration);
+  }else{
+    audio.pause();
+    $('stage').classList.add('yt');
+    const load=()=>{
+      if(it.type==='playlist'){ytPlayer.loadPlaylist({list:it.playlistId,listType:'playlist',index:0});}
+      else{ytPlayer.loadVideoById(it.videoId);}
+      status('Memutar di dalam web ini: '+it.title);
+    };
+    if(ytReady&&ytPlayer)load();else{ytPending=load;status('Menyiapkan player YouTube di dalam web...');}
+    startTick(()=>{try{return ytPlayer?ytPlayer.getCurrentTime():0;}catch(e){return 0;}},
+              ()=>{try{return ytPlayer?ytPlayer.getDuration():0;}catch(e){return 0;}});
+  }
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function togglePlay(){
+  const it=current();
+  if(!it){if(items.length)playItem(items[0].id);else toast('Impor atau upload lagu dulu ya');return;}
+  if(it.type==='upload'){
+    if(audio.paused){audio.play();playing=true;}else{audio.pause();playing=false;}
+    setPlayingUI();
+  }else if(ytPlayer&&ytReady){
+    const st=ytPlayer.getPlayerState();
+    if(st===1){ytPlayer.pauseVideo();}else{ytPlayer.playVideo();}
+  }
+}
+function step(dir){
+  const it=current();
+  if(it&&it.type==='playlist'&&ytPlayer&&ytReady){
+    if(dir>0)ytPlayer.nextVideo();else ytPlayer.previousVideo();
+    return;
+  }
+  if(!items.length)return;
+  let idx=items.findIndex(i=>i.id===currentId);
+  if(shuffle&&items.length>1){let n;do{n=Math.floor(Math.random()*items.length);}while(n===idx);idx=n;}
+  else idx=(idx+dir+items.length)%items.length;
+  playItem(items[idx].id);
+}
+$('btnPlay').onclick=togglePlay;
+$('btnNext').onclick=()=>step(1);
+$('btnPrev').onclick=()=>step(-1);
+$('btnShuffle').onclick=e=>{shuffle=!shuffle;e.currentTarget.classList.toggle('on',shuffle);toast(shuffle?'Acak nyala':'Acak mati');};
+$('btnRepeat').onclick=e=>{repeat=!repeat;e.currentTarget.classList.toggle('on',repeat);toast(repeat?'Ulangi lagu ini':'Ulangi mati');};
+audio.onended=()=>{if(repeat){audio.currentTime=0;audio.play();}else step(1);};
+audio.onplay=()=>{playing=true;setPlayingUI();};
+audio.onpause=()=>{if(current()&&current().type==='upload'){playing=false;setPlayingUI();}};
+$('bar').onclick=e=>{
+  const r=$('bar').getBoundingClientRect();const p=(e.clientX-r.left)/r.width;
+  const it=current();if(!it)return;
+  if(it.type==='upload'&&isFinite(audio.duration))audio.currentTime=p*audio.duration;
+  else if(ytPlayer&&ytReady){const d=ytPlayer.getDuration();if(d>0)ytPlayer.seekTo(p*d,true);}
+};
+
+/* ---------- YouTube IFrame API ---------- */
+window.onYouTubeIframeAPIReady=function(){
+  ytPlayer=new YT.Player('yt',{
+    width:'100%',height:'100%',
+    playerVars:{playsinline:1,rel:0,modestbranding:1},
+    events:{
+      onReady:()=>{ytReady=true;if(ytPending){const f=ytPending;ytPending=null;f();}},
+      onStateChange:e=>{
+        if(e.data===1){playing=true;setPlayingUI();
+          try{const vd=ytPlayer.getVideoData();if(vd&&vd.title&&current()&&current().type==='playlist')status('Memutar: '+vd.title);}catch(err){}
+        }
+        if(e.data===2){playing=false;setPlayingUI();}
+        if(e.data===0){ // selesai
+          const it=current();
+          if(it&&it.type==='youtube'){if(repeat)playItem(it.id);else step(1);}
+          else if(it&&it.type==='playlist'){step(1);}
+        }
+      },
+      onError:e=>{
+        playing=false;setPlayingUI();
+        if(e.data===101||e.data===150)status('Video ini dilarang pemiliknya diputar di luar YouTube, jadi tidak bisa jalan di web ini. Coba lagu lain ya.');
+        else status('Player YouTube bermasalah untuk lagu ini. Coba lagi atau pilih lagu lain.');
+      }
+    }
+  });
+};
+
+/* ---------- impor YouTube ---------- */
+function parseYouTube(url){
+  if(!url)return null;
+  url=url.trim();
+  let videoId=null,playlistId=null;
+  try{
+    const u=new URL(url.startsWith('http')?url:'https://'+url);
+    if(u.hostname.includes('youtu.be'))videoId=u.pathname.slice(1).split('/')[0];
+    if(u.searchParams.get('v'))videoId=u.searchParams.get('v');
+    if(u.pathname.includes('/shorts/'))videoId=u.pathname.split('/shorts/')[1].split('/')[0];
+    if(u.pathname.includes('/embed/'))videoId=u.pathname.split('/embed/')[1].split('/')[0];
+    if(u.searchParams.get('list'))playlistId=u.searchParams.get('list');
+  }catch(e){
+    const m=url.match(/[?&]list=([\w-]+)/);if(m)playlistId=m[1];
+    const v=url.match(/(?:v=|youtu\.be\/|shorts\/)([\w-]{6,})/);if(v)videoId=v[1];
+  }
+  if(playlistId&&playlistId.length>10)return{type:'playlist',playlistId};
+  if(videoId&&videoId.length>=6)return{type:'youtube',videoId};
+  if(playlistId)return{type:'playlist',playlistId};
+  return null;
+}
+async function ytMeta(url){
+  try{
+    const r=await fetch('https://www.youtube.com/oembed?format=json&url='+encodeURIComponent(url));
+    if(r.ok){const d=await r.json();return{title:d.title,author:d.author_name,thumb:d.thumbnail_url};}
+  }catch(e){}
+  return null;
+}
+let importMode='song';
+function openImport(mode){
+  importMode=mode;
+  $('modalTitle').textContent=mode==='playlist'?'Impor Playlist YouTube':'Impor Lagu dari YouTube';
+  $('modalText').textContent=mode==='playlist'
+    ?'Tempel link playlist YouTube. Playlistnya tersimpan di daftar dan diputar di dalam web ini.'
+    :'Tempel link satu video YouTube. Link hanya dipakai sekali saat impor, sesudah itu lagunya diputar di dalam web ini.';
+  $('modalInput').value='';
+  $('modalInput').placeholder=mode==='playlist'?'https://www.youtube.com/playlist?list=...':'https://www.youtube.com/watch?v=...';
+  $('modal').classList.add('on');
+  setTimeout(()=>$('modalInput').focus(),60);
+}
+function closeImport(){$('modal').classList.remove('on');}
+$('btnImpSong').onclick=()=>openImport('song');
+$('btnImpList').onclick=()=>openImport('playlist');
+$('modalCancel').onclick=closeImport;
+$('modal').addEventListener('click',e=>{if(e.target.id==='modal')closeImport();});
+$('modalGo').onclick=async()=>{
+  const url=$('modalInput').value.trim();
+  const parsed=parseYouTube(url);
+  if(!parsed){toast('Link YouTube-nya tidak dikenali, cek lagi ya');return;}
+  if(importMode==='playlist'&&parsed.type!=='playlist'){toast('Itu link satu video, pakai tombol Impor Lagu ya');return;}
+  if(importMode==='song'&&parsed.type==='playlist'&&!parsed.videoId){toast('Itu link playlist, pakai tombol Impor Playlist ya');return;}
+  $('modalGo').textContent='Mengimpor...';
+  const meta=await ytMeta(url);
+  $('modalGo').textContent='Impor dan putar';
+  const id='yt-'+Date.now();
+  const it=parsed.type==='playlist'
+    ?{id,type:'playlist',playlistId:parsed.playlistId,title:(meta&&meta.title)||'Playlist YouTube',sub:'Playlist YouTube · diputar di dalam web ini',thumb:meta&&meta.thumb}
+    :{id,type:'youtube',videoId:parsed.videoId,title:(meta&&meta.title)||'Lagu YouTube',sub:((meta&&meta.author)||'YouTube')+' · diputar di dalam web ini',thumb:(meta&&meta.thumb)||('https://i.ytimg.com/vi/'+parsed.videoId+'/hqdefault.jpg')};
+  items.unshift(it);saveList();render();closeImport();
+  toast('Masuk daftar, diputar di dalam web ini');
+  playItem(id);
+};
+
+/* ---------- upload MP3 ---------- */
+$('btnUpload').onclick=()=>$('file').click();
+$('file').addEventListener('change',async e=>{
+  const files=[...e.target.files];e.target.value='';
+  if(!files.length)return;
+  let ok=0,skip=0;
+  for(const f of files){
+    if(f.size>100*1024*1024){skip++;toast('"'+f.name+'" lebih dari 100 MB, dilewati');continue;}
+    const id='up-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+    const title=f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ').trim()||'Lagu upload';
+    try{
+      await idbPut({id,title,blob:f,added:Date.now()});
+      uploads.set(id,{blob:f,title});
+      items.unshift({id,type:'upload',title,sub:'Upload sendiri · tanpa iklan'});
+      ok++;
+    }catch(err){skip++;toast('Gagal menyimpan "'+f.name+'" di perangkat ini');}
+  }
+  render();
+  if(ok)toast(ok+' lagu masuk daftar'+(skip?', '+skip+' dilewati':''));
+});
+
+/* ---------- perintah suara ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+let rec=null,listening=false;
+function voiceCommand(raw){
+  const t=(' '+raw.toLowerCase().trim()+' ');
+  status('Kamu bilang: "'+raw+'"');
+  if(/\b(berikutnya|next|lanjut lagu|ganti lagu)\b/.test(t)){step(1);return;}
+  if(/\b(sebelumnya|previous|balik)\b/.test(t)){step(-1);return;}
+  if(/\b(jeda|pause|berhenti|stop)\b/.test(t)){if(playing)togglePlay();return;}
+  if(/\b(acak|shuffle)\b/.test(t)){$('btnShuffle').click();return;}
+  const m=t.match(/(?:putar|putarkan|puter|play)\s+(?:lagu\s+)?(.+?)\s*$/);
+  const query=(m?m[1]:'').replace(/\b(lagu|dong|ya|bud|budi)\b/g,'').trim();
+  if(query){
+    const hit=items.find(i=>i.title.toLowerCase().includes(query))
+      ||items.find(i=>query.split(' ').some(w=>w.length>2&&i.title.toLowerCase().includes(w)));
+    if(hit){playItem(hit.id);return;}
+    status('Lagu "'+query+'" belum ada di daftar. Impor dulu dari YouTube atau upload MP3-nya, nanti langsung kuputar.');
+    return;
+  }
+  if(/\b(putar|play|lanjut|mulai)\b/.test(t)){if(!playing)togglePlay();return;}
+  status('Perintah itu belum kupahami. Coba: "putar", "jeda", "berikutnya", atau "putar" diikuti judul lagu di daftar.');
+}
+function startVoice(){
+  if(!SR){
+    status('Browser ini tidak mendukung perintah suara di halaman web. Pakai tombol putar di sini, atau bicara langsung ke Budi lewat WhatsApp di bawah tombol suara.');
+    toast('Perintah suara tidak didukung browser ini');
+    return;
+  }
+  if(listening&&rec){rec.stop();return;}
+  rec=new SR();
+  rec.lang='id-ID';rec.interimResults=false;rec.maxAlternatives=1;
+  rec.onstart=()=>{listening=true;$('btnMic').classList.add('listening');$('micHint').textContent='Mendengarkan... bicara sekarang';};
+  rec.onresult=e=>{const txt=e.results[0][0].transcript;voiceCommand(txt);};
+  rec.onerror=e=>{
+    if(e.error==='not-allowed'||e.error==='service-not-allowed')status('Izin mikrofon ditolak. Izinkan mikrofon untuk situs ini di pengaturan Safari, lalu ketuk tombol suara lagi.');
+    else if(e.error==='no-speech')status('Suara tidak terdengar. Ketuk tombol suara, lalu bicara lebih dekat ke HP.');
+    else status('Perintah suara gagal ('+e.error+'). Coba ketuk lagi.');
+  };
+  rec.onend=()=>{listening=false;$('btnMic').classList.remove('listening');$('micHint').textContent='Ketuk, lalu bilang: "putar", "jeda", "berikutnya", atau judul lagu';};
+  try{rec.start();}catch(e){status('Perintah suara gagal dimulai. Coba ketuk lagi.');}
+}
+$('btnMic').onclick=startVoice;
+$('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
+if(!SR)$('micHint').textContent='Browser ini belum mendukung suara, pakai WhatsApp ke Budi di bawah';
+
+/* ---------- mulai ---------- */
+$('search').addEventListener('input',render);
+(async()=>{
+  loadList();
+  try{
+    const rows=await idbAll();
+    rows.sort((a,b)=>(b.added||0)-(a.added||0));
+    rows.forEach(r=>{uploads.set(r.id,{blob:r.blob,title:r.title});items.push({id:r.id,type:'upload',title:r.title,sub:'Upload sendiri · tanpa iklan'});});
+  }catch(e){}
+  render();
+  if(items.length)status('Ada '+items.length+' lagu di daftar. Ketuk satu untuk memutar di dalam web ini.');
+})();
+</script>
+</body>
+</html>
