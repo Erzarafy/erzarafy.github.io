@@ -466,6 +466,12 @@ function pauseCurrent(){
   try{if(ytPlayer&&ytReady)ytPlayer.pauseVideo();}catch(e){}
   playing=false;setPlayingUI();
 }
+function resumeCurrent(){
+  const it=current();if(!it)return;
+  if(it.type==='upload'){audio.play().catch(()=>{});}
+  else if(ytPlayer&&ytReady){try{ytPlayer.playVideo();}catch(e){}}
+  playing=true;setPlayingUI();
+}
 /* Bicara dulu sampai selesai, baru jalankan aksinya (misal memutar lagu). */
 function speakThen(text,fn){
   if(!ttsOn||!('speechSynthesis' in window)||!text){fn();return;}
@@ -726,7 +732,7 @@ async function mulaiNavigasi(tujuan){
   $('mapCard').style.display='block';
   gambarRute(route,tujuanPos);
   $('mapCard').scrollIntoView({behavior:'smooth',block:'start'});
-  speakThen('Siap, navigasi ke '+tujuan+' mulai. Jaraknya '+fmtJarak(route.distance)+', sekitar '+Math.round(route.duration/60)+' menit. Musik tetap jalan di sini.',()=>{resumeCurrent();});
+  const musikJalan=playing;speakThen('Siap, navigasi ke '+tujuan+' mulai. Jaraknya '+fmtJarak(route.distance)+', sekitar '+Math.round(route.duration/60)+' menit. Musik tetap jalan di sini.',()=>{if(musikJalan)resumeCurrent();});
   navUpdate(myPos);
   if(navWatch!==null)navigator.geolocation.clearWatch(navWatch);
   jagaLayar();
