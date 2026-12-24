@@ -524,7 +524,7 @@ async function cariLagu(teks){
     if(!r.ok){status(d.error||'Pencarian gagal');speak(d.error||'Pencariannya gagal, coba lagi ya.');return;}
     const pilihan=d.pilihan||[];
     if(!pilihan.length){status(d.pesan||'Tidak ketemu');speak(d.pesan||'Tidak ketemu lagunya.');return;}
-    if(d.yakin&&pilihan.length===1){
+    if(d.yakin){
       status(d.pesan||pilihan[0].judul);
       pendingOptions=pilihan;pickOption(0);
       return;
