@@ -102,6 +102,15 @@ h2{font-size:18px;margin:30px 0 6px}
   <button class="wa" id="btnTts" style="background:none;border:0;cursor:pointer;font:inherit">Suara AI bicara balik: nyala</button>
   <div id="options" style="display:none;margin:14px 0"></div>
 
+  <div id="mapCard" style="display:none;margin:16px 0;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);border-radius:20px;overflow:hidden">
+    <div style="padding:14px 16px 10px">
+      <b id="mapTitle" style="font-size:17px">Peta</b>
+      <div id="mapSub" style="opacity:.75;font-size:13px;margin-top:2px">Rute dari lokasimu</div>
+    </div>
+    <iframe id="mapFrame" title="Google Maps" style="width:100%;height:340px;border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+    <a id="mapOpen" href="#" target="_blank" rel="noopener" style="display:block;text-align:center;padding:15px;font-weight:700;color:#8ec5ff;text-decoration:none">Buka navigasi di Google Maps</a>
+  </div>
+
   <div class="row">
     <button id="btnImpSong">＋ Impor Lagu<br>YouTube</button>
     <button id="btnImpList">≣ Impor Playlist<br>YouTube</button>
@@ -475,6 +484,9 @@ function voiceCommand(raw){
     }
     if(/\b(batal|tidak jadi|nggak jadi|gak jadi)\b/.test(t)){showOptions([]);speak('Oke, kubatalkan.');return;}
   }
+  const mapsM=raw.match(/(?:arahkan|navigasi|antar|pergi|jalan)\s+(?:aku\s+)?(?:ke\s+)?(.+)$/i)
+    ||raw.match(/(?:buka\s+)?(?:google\s+)?maps\s+(?:ke\s+)?(.+)$/i);
+  if(mapsM&&!/lagu/i.test(mapsM[1])){arahkanKe(mapsM[1].replace(/\b(dong|ya|bud|budi)\b/gi,'').trim());return;}
   if(/\b(berikutnya|next|lanjut lagu|ganti lagu)\b/.test(t)){const n=peekStep(1);speakThen(n?'Berikutnya, '+n.title:'Berikutnya ya.',()=>step(1));return;}
   if(/\b(sebelumnya|previous|balik)\b/.test(t)){const n=peekStep(-1);speakThen(n?'Balik ke '+n.title:'Balik ya.',()=>step(-1));return;}
   if(/\b(jeda|pause|berhenti|stop)\b/.test(t)){if(playing)togglePlay();speak('Oke, kujeda dulu.');return;}
@@ -489,6 +501,44 @@ function voiceCommand(raw){
   }
   if(/\b(putar|play|lanjut|mulai)\b/.test(t)&&!query){const c=current();speakThen(c?'Lanjut, '+c.title:'Siap, kuputar.',()=>{if(!playing)togglePlay();});return;}
   aiCommand(raw);
+}
+
+/* ---------- Google Maps ---------- */
+let myPos=null;
+function mintaLokasi(){
+  if(!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(
+    p=>{myPos={lat:p.coords.latitude,lng:p.coords.longitude};},
+    ()=>{},
+    {enableHighAccuracy:true,timeout:10000,maximumAge:60000}
+  );
+}
+mintaLokasi();
+function arahkanKe(tujuan){
+  tujuan=String(tujuan||'').trim();
+  if(!tujuan){speak('Mau diarahkan ke mana, Erza?');return;}
+  const tampil=()=>{
+    const asal=myPos?myPos.lat+','+myPos.lng:'';
+    const embed='https://www.google.com/maps?output=embed&saddr='+encodeURIComponent(asal)+'&daddr='+encodeURIComponent(tujuan);
+    $('mapFrame').src=embed;
+    $('mapTitle').textContent='Rute ke '+tujuan;
+    $('mapSub').textContent=myPos?'Rute dari lokasimu sekarang':'Lokasi belum terbaca, rute dari pencarian Google Maps';
+    $('mapOpen').href='https://www.google.com/maps/dir/?api=1&travelmode=driving'
+      +(myPos?'&origin='+encodeURIComponent(asal):'')
+      +'&destination='+encodeURIComponent(tujuan);
+    $('mapCard').style.display='block';
+    $('mapCard').scrollIntoView({behavior:'smooth',block:'start'});
+    status('Rute ke '+tujuan+' tampil di peta. Ketuk Buka navigasi di Google Maps untuk panduan jalan.');
+  };
+  speakThen('Siap, kuarahkan ke '+tujuan+'. Rutenya tampil di peta, ketuk buka navigasi untuk panduan jalannya.',()=>{
+    if(myPos){tampil();return;}
+    if(!navigator.geolocation){tampil();return;}
+    navigator.geolocation.getCurrentPosition(
+      p=>{myPos={lat:p.coords.latitude,lng:p.coords.longitude};tampil();},
+      ()=>{tampil();},
+      {enableHighAccuracy:true,timeout:8000}
+    );
+  });
 }
 
 /* ---------- AI Gemini lewat Worker ---------- */
@@ -591,6 +641,7 @@ function handleAiResult(d,raw){
     else if(d.aksi==='shuffle')$('btnShuffle').click();
     else if(d.aksi==='repeat')$('btnRepeat').click();
   };
+  if(d.aksi==='maps'){arahkanKe(d.tujuan||d.query||d.teks||raw||'');return;}
   if(d.aksi==='pilih'&&d.nomor&&pendingOptions[d.nomor-1]){pickOption(d.nomor-1);return;}
   if(d.aksi==='cari'){cariLagu(d.query||d.teks||raw||'');return;}
   if(d.aksi==='pause'){if(playing)togglePlay();speak(d.pesan||'Oke, kujeda dulu.');}
@@ -754,7 +805,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v5)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v6)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
