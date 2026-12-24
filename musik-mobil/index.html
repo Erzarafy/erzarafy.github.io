@@ -916,6 +916,16 @@ async function aiCommand(raw){
 refreshAiBtn();
 function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
+  const teksVol=String(d.teks||raw||'').toLowerCase();
+  const volAngka=teksVol.match(/volume\s*(\d{1,3})/);
+  if(d.aksi==='volume'||volAngka||/\b(volume|suara)\b/.test(teksVol)&&/\b(naik|turun|besar|kecil|keras|pelan|bisukan|mute)\b/.test(teksVol)){
+    if(typeof d.volume==='number')setVolume(d.volume,true);
+    else if(volAngka)setVolume(parseInt(volAngka[1],10),true);
+    else if(/\b(bisukan|mute|senyap)\b/.test(teksVol))setVolume(0,true);
+    else if(/\b(naik|besar|keras|tambah)\b/.test(teksVol))setVolume(volume+20,true);
+    else setVolume(volume-20,true);
+    return;
+  }
   if(d.pesan)status(d.pesan);
   const run=()=>{
     if(d.aksi==='play'&&d.id)playItem(d.id);
@@ -1108,7 +1118,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v16)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v17)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
