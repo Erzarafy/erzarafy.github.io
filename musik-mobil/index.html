@@ -96,6 +96,30 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
 @keyframes orbSpeak{from{filter:brightness(1.05)}to{filter:brightness(1.55)}}
 .orb.speaking .r2{border-color:rgba(0,217,255,.95)}
 .mic small{display:block;margin-top:8px;color:var(--mut);font-size:13px}
+
+/* ---------- Mode menyamping di dashboard mobil ---------- */
+@media (orientation:landscape) and (max-height:520px){
+  .wrap{max-width:1100px;padding:14px 22px 84px;display:grid;grid-template-columns:1.08fr .92fr;column-gap:26px;align-items:start}
+  .tag,.wrap>h1,.wrap>.sub{grid-column:1/-1}
+  .tag{font-size:10px}
+  h1{font-size:24px;margin-top:4px}
+  .sub{display:none}
+  .now{grid-column:1;margin-top:12px;padding:14px}
+  .stage{height:128px}
+  .stage .art b{font-size:19px}
+  .bar{margin:12px 0 6px}
+  .ctrl{gap:16px;margin-top:6px}
+  .ctrl .play{width:66px;height:66px}
+  .status{margin-top:8px}
+  .mic{grid-column:2;margin-top:12px}
+  .orb{width:176px;height:176px;margin:2px auto 6px}
+  .orb .r1{inset:12px}.orb .r2{inset:32px}.orb .r3{inset:50px;border-width:8px}
+  .wa{grid-column:2;margin-top:2px;padding:4px}
+  #options,#mapCard{grid-column:1/-1}
+  .wrap>h2,.wrap>.search,.wrap>#list,.wrap>.empty,.wrap>.note{grid-column:1/-1}
+  .nav{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
+  .nav i{font-size:17px;margin-bottom:1px}
+}
 </style>
 </head>
 <body>
@@ -1363,7 +1387,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v25)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v26)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
