@@ -98,6 +98,7 @@ h2{font-size:18px;margin:30px 0 6px}
 
   <button class="mic" id="btnMic">Bicara perintah<small id="micHint">Ketuk, lalu bilang: "putar", "jeda", "berikutnya", atau judul lagu</small></button>
   <a class="wa" href="https://wa.me/hatch/link" target="_blank" rel="noopener">Atau bicara langsung ke Budi lewat WhatsApp</a>
+  <button class="wa" id="btnAi" style="background:none;border:0;cursor:pointer;font:inherit">Aktifkan AI Gemini untuk perintah bebas</button>
 
   <div class="row">
     <button id="btnImpSong">＋ Impor Lagu<br>YouTube</button>
@@ -411,12 +412,54 @@ function voiceCommand(raw){
     const hit=items.find(i=>i.title.toLowerCase().includes(query))
       ||items.find(i=>query.split(' ').some(w=>w.length>2&&i.title.toLowerCase().includes(w)));
     if(hit){playItem(hit.id);return;}
-    status('Lagu "'+query+'" belum ada di daftar. Impor dulu dari YouTube atau upload MP3-nya, nanti langsung kuputar.');
+  }
+  if(/\b(putar|play|lanjut|mulai)\b/.test(t)&&!query){if(!playing)togglePlay();return;}
+  aiCommand(raw);
+}
+
+/* ---------- AI Gemini lewat Worker ---------- */
+const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
+function aiPin(){return localStorage.getItem('musik-mobil-pin')||'';}
+function refreshAiBtn(){
+  $('btnAi').textContent=aiPin()
+    ?'AI Gemini aktif di perangkat ini, ketuk untuk ganti PIN'
+    :'Aktifkan AI Gemini untuk perintah bebas';
+}
+$('btnAi').onclick=()=>{
+  const pin=prompt('Masukkan PIN Musik Mobil yang kamu pasang di Cloudflare. PIN hanya tersimpan di perangkat ini.',aiPin());
+  if(pin===null)return;
+  if(pin.trim())localStorage.setItem('musik-mobil-pin',pin.trim());
+  else localStorage.removeItem('musik-mobil-pin');
+  refreshAiBtn();
+  toast(aiPin()?'AI Gemini aktif, coba bicara perintah bebas':'AI Gemini dimatikan di perangkat ini');
+};
+async function aiCommand(raw){
+  if(!aiPin()){
+    status('Perintah bebas butuh AI Gemini. Ketuk "Aktifkan AI Gemini" di bawah tombol suara, masukkan PIN sekali, sesudah itu kamu bisa bicara santai.');
     return;
   }
-  if(/\b(putar|play|lanjut|mulai)\b/.test(t)){if(!playing)togglePlay();return;}
-  status('Perintah itu belum kupahami. Coba: "putar", "jeda", "berikutnya", atau "putar" diikuti judul lagu di daftar.');
+  status('AI lagi mikir: "'+raw+'"');
+  try{
+    const cur=items.find(i=>i.id===currentId);
+    const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      pin:aiPin(),teks:raw,sekarang:cur?cur.title:'',
+      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
+    })});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){status(d.error||'AI gagal menjawab, coba lagi');return;}
+    if(d.pesan)status(d.pesan);
+    if(d.aksi==='play'&&d.id)playItem(d.id);
+    else if(d.aksi==='next')step(1);
+    else if(d.aksi==='prev')step(-1);
+    else if(d.aksi==='pause'){if(playing)togglePlay();}
+    else if(d.aksi==='resume'){if(!playing)togglePlay();}
+    else if(d.aksi==='shuffle')$('btnShuffle').click();
+    else if(d.aksi==='repeat')$('btnRepeat').click();
+  }catch(e){
+    status('AI tidak terjangkau, cek koneksi internet lalu coba lagi');
+  }
 }
+refreshAiBtn();
 function startVoice(){
   if(!SR){
     status('Browser ini tidak mendukung perintah suara di halaman web. Pakai tombol putar di sini, atau bicara langsung ke Budi lewat WhatsApp di bawah tombol suara.');
