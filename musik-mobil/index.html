@@ -601,6 +601,36 @@ function blobToBase64(blob){
     r.readAsDataURL(blob);
   });
 }
+/* Rekaman iPhone formatnya MP4, Gemini tidak mau format itu.
+   Ubah dulu jadi WAV mono 16 kHz di perangkat sebelum dikirim. */
+async function blobToWavBase64(blob){
+  const AC=window.AudioContext||window.webkitAudioContext;
+  const ctx=new AC();
+  const buf=await ctx.decodeAudioData(await blob.arrayBuffer());
+  const rate=16000;
+  const len=Math.floor(buf.duration*rate);
+  const pcm=new Int16Array(len);
+  const ch0=buf.getChannelData(0);
+  const ch1=buf.numberOfChannels>1?buf.getChannelData(1):null;
+  let peak=0;
+  for(let i=0;i<len;i++){
+    const pos=i/rate*buf.sampleRate;
+    const idx=Math.min(ch0.length-1,Math.floor(pos));
+    let v=ch1?(ch0[idx]+ch1[idx])/2:ch0[idx];
+    peak=Math.max(peak,Math.abs(v));
+    pcm[i]=Math.max(-32768,Math.min(32767,Math.round(v*32767)));
+  }
+  try{ctx.close();}catch(e){}
+  const wav=new ArrayBuffer(44+pcm.length*2);
+  const dv=new DataView(wav);
+  const wstr=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i));};
+  wstr(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);wstr(8,'WAVEfmt ');
+  dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);
+  wstr(36,'data');dv.setUint32(40,pcm.length*2,true);
+  pcm.forEach((v,i)=>dv.setInt16(44+i*2,v,true));
+  return {base64:await blobToBase64(new Blob([wav],{type:'audio/wav'})),peak,durasi:buf.duration};
+}
 async function kirimRekaman(blob,mime){
   if(!aiPin()){
     status('Perintah suara di iPhone butuh AI Gemini. Ketuk "Aktifkan AI Gemini", masukkan PIN sekali.');
@@ -609,10 +639,22 @@ async function kirimRekaman(blob,mime){
   }
   status('AI lagi dengarin perintahmu...');
   try{
-    const audio=await blobToBase64(blob);
+    let audio,mimeKirim='audio/wav';
+    try{
+      const wav=await blobToWavBase64(blob);
+      if(wav.peak<0.01){
+        status('Rekaman masuk tapi suaranya kosong. Bicara lebih dekat ke HP, jangan ketuk berhenti terlalu cepat.');
+        speak('Rekamannya kosong, suaramu tidak masuk. Coba bicara lebih dekat ya.');
+        return;
+      }
+      audio=wav.base64;
+    }catch(e){
+      audio=await blobToBase64(blob);
+      mimeKirim=(mime||'audio/mp4').split(';')[0];
+    }
     const cur=items.find(i=>i.id===currentId);
     const r=await fetch(SUARA_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
-      pin:aiPin(),audio,mime:(mime||'audio/mp4').split(';')[0],
+      pin:aiPin(),audio,mime:mimeKirim,
       sekarang:cur?cur.title:'',
       opsi:pendingOptions.map((p,i)=>(i+1)+'. '+p.judul+' · '+p.kanal).join(' | '),
       lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
