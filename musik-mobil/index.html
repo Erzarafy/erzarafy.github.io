@@ -132,6 +132,7 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
   <button class="wa" id="btnAi" style="background:none;border:0;cursor:pointer;font:inherit">Aktifkan AI Gemini untuk perintah bebas</button>
   <button class="wa" id="btnDj" style="background:none;border:0;cursor:pointer;font:inherit">Mode DJ Jarvis: mati</button>
   <button class="wa" id="btnGame" style="background:none;border:0;cursor:pointer;font:inherit">Main tebak lagu dan kuis</button>
+  <button class="wa" id="btnTrip" style="background:none;border:0;cursor:pointer;font:inherit">Mode perjalanan: cuaca, parkir, istirahat</button>
   <button class="wa" id="btnTts" style="background:none;border:0;cursor:pointer;font:inherit">Suara AI bicara balik: nyala</button>
   <div id="options" style="display:none;margin:14px 0"></div>
 
@@ -941,6 +942,54 @@ async function nilaiJawaban(teks){
   }catch(e){orbState('','Bicara perintah');speak('Penilaiannya gagal, Bos. Jawabannya '+g.jawaban+'.');}
 }
 $('btnGame').onclick=()=>{if(Math.random()<0.5)tebakLagu();else mulaiKuis();};
+
+/* ---------- Mode perjalanan ---------- */
+let restTimer=null;
+const KODE_CUACA={0:'cerah',1:'cerah berawan',2:'berawan',3:'mendung',45:'berkabut',48:'berkabut',51:'gerimis ringan',53:'gerimis',55:'gerimis lebat',61:'hujan ringan',63:'hujan',65:'hujan lebat',80:'hujan gerimis',81:'hujan',82:'hujan sangat lebat',95:'hujan petir',96:'hujan petir',99:'hujan petir'};
+async function briefingPerjalanan(){
+  orbState('thinking','Melihat cuaca...');
+  const pos=myPos||{lat:-7.566,lng:110.816};
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+pos.lat+'&longitude='+pos.lng+'&current=temperature_2m,weather_code&hourly=precipitation_probability&forecast_days=1&timezone=Asia%2FJakarta');
+    const d=await r.json();
+    const suhu=Math.round(d.current.temperature_2m);
+    const kondisi=KODE_CUACA[d.current.weather_code]||'berawan';
+    const jam=new Date().getHours();
+    const peluang=(d.hourly.precipitation_probability||[]).slice(jam,jam+3);
+    const maxPeluang=peluang.length?Math.max.apply(null,peluang):0;
+    orbState('','Bicara perintah');
+    const pesan='Bos, cuaca di sekitarmu '+kondisi+', suhu '+suhu+' derajat. Peluang hujan tiga jam ke depan '+maxPeluang+' persen.'+(maxPeluang>=50?' Bawa jas hujan ya, Bos.':' Jalanan aman, Bos.');
+    speak(pesan);status(pesan);
+  }catch(e){orbState('','Bicara perintah');speak('Cuacanya gagal kubaca, Bos. Coba lagi sebentar.');}
+}
+function ingatParkir(){
+  const simpan=pos=>{
+    localStorage.setItem('musik-mobil-parkir',JSON.stringify({lat:pos.lat,lng:pos.lng,waktu:Date.now()}));
+    speak('Titik parkirmu kusimpan, Bos. Bilang antar ke parkirku kalau mau balik.');
+    status('Parkir tersimpan di titik ini.');
+  };
+  if(myPos)simpan(myPos);
+  else if(navigator.geolocation)navigator.geolocation.getCurrentPosition(p=>simpan({lat:p.coords.latitude,lng:p.coords.longitude}),()=>speak('Lokasimu belum terbaca, Bos. Izinkan lokasi dulu ya.'));
+}
+function keParkir(){
+  try{
+    const p=JSON.parse(localStorage.getItem('musik-mobil-parkir')||'null');
+    if(!p){speak('Belum ada titik parkir tersimpan, Bos. Bilang ingat parkirku saat kamu parkir.');return;}
+    const jarak=myPos?fmtJarak(jarakM(myPos,p)):'tidak diketahui';
+    speak('Parkirmu sekitar '+jarak+' dari sini, Bos. Kubuka rutenya di peta.');
+    window.open('https://www.google.com/maps/dir/?api=1&travelmode=walking&destination='+p.lat+','+p.lng,'_blank');
+  }catch(e){speak('Titik parkirnya gagal kubaca, Bos.');}
+}
+function pengingatIstirahat(menit){
+  clearTimeout(restTimer);
+  restTimer=setTimeout(()=>{
+    speak('Bos, sudah '+menit+' menit nyetir. Istirahat sebentar, regangkan badan, minum air. Keselamatan nomor satu.');
+    status('Pengingat istirahat: sudah '+menit+' menit.');
+  },menit*60000);
+  speak('Siap, Bos. Kuingatkan istirahat dalam '+menit+' menit.');
+  status('Pengingat istirahat '+menit+' menit aktif.');
+}
+$('btnTrip').onclick=briefingPerjalanan;
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
 const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
@@ -1034,6 +1083,11 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  if(/cuaca|briefing|mode perjalanan/i.test(teksAwal)){briefingPerjalanan();return;}
+  if(/ingat parkir|simpan parkir|parkirku di sini/i.test(teksAwal)){ingatParkir();return;}
+  if(/antar ke parkir|balik ke parkir|parkirku di mana/i.test(teksAwal)){keParkir();return;}
+  const istirahatM=teksAwal.match(/ingatkan istirahat (\d+) menit/i);
+  if(istirahatM){pengingatIstirahat(parseInt(istirahatM[1],10));return;}
   if(/tebak lagu/i.test(teksAwal)){tebakLagu();return;}
   if(/\bkuis\b/i.test(teksAwal)){mulaiKuis();return;}
   const teksVol=teksAwal.toLowerCase();
@@ -1241,7 +1295,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v20)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v21)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
