@@ -111,7 +111,7 @@ h2{font-size:18px;margin:30px 0 6px}
     </div>
     <div id="navInfo" style="padding:0 16px 10px;font-size:15px;line-height:1.45"></div>
     <div id="navAlt" style="display:none;padding:0 14px 10px;gap:8px;flex-wrap:wrap"></div>
-    <div id="mapFrame" style="width:100%;height:360px;display:block;background:#dbe7f5"></div>
+    <iframe id="mapFrame" title="Google Maps" style="width:100%;height:380px;border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
     <div style="display:flex;gap:8px;padding:12px 14px 0">
       <button id="navMute" style="flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">Panduan suara: nyala</button>
       <button id="navFollow" style="flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">Ikuti posisi: nyala</button>
@@ -557,25 +557,12 @@ async function ambilRute(asal,tujuanPos){
   return d.routes;
 }
 function gambarRute(route,tujuanPos){
-  if(typeof L==='undefined')return;
-  if(!navMap){
-    navMap=L.map('mapFrame',{zoomControl:false,attributionControl:false});
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(navMap);
-  }
-  if(navLine)navLine.remove();
-  const coords=route.geometry.coordinates.map(c=>[c[1],c[0]]);
-  navLine=L.polyline(coords,{color:'#2563eb',weight:6,opacity:.9}).addTo(navMap);
-  if(navDest)navDest.remove();
-  navDest=L.marker([tujuanPos.lat,tujuanPos.lng]).addTo(navMap);
-  navMap.fitBounds(navLine.getBounds(),{padding:[30,30]});
-  setTimeout(()=>navMap.invalidateSize(),300);
+  const asal=myPos?myPos.lat+','+myPos.lng:'';
+  const tujuan=tujuanPos.lat+','+tujuanPos.lng;
+  $('mapFrame').src='https://www.google.com/maps?output=embed&saddr='+encodeURIComponent(asal)+'&daddr='+encodeURIComponent(tujuan)+'&dirflg=d';
 }
 function navUpdate(pos){
   myPos=pos;
-  if(navMap){
-    if(!navMe)navMe=L.circleMarker([pos.lat,pos.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(navMap);
-    else navMe.setLatLng([pos.lat,pos.lng]);
-  }
   while(navStepIdx<navSteps.length-1){
     const step=navSteps[navStepIdx];
     const loc={lat:step.maneuver.location[1],lng:step.maneuver.location[0]};
@@ -594,7 +581,6 @@ function navUpdate(pos){
   const tiba=new Date(now+sisaDetik*1000);
   const jamTiba=String(tiba.getHours()).padStart(2,'0')+'.'+String(tiba.getMinutes()).padStart(2,'0');
   $('navInfo').innerHTML='<b>'+instruksi(step)+'</b><br><span style="opacity:.75">dalam '+fmtJarak(d)+' · sisa '+fmtJarak(sisa)+' · tiba sekitar '+jamTiba+(speed>3?' · '+Math.round(speed)+' km/jam':'')+'</span>';
-  if(navFollow&&navMap)navMap.setView([pos.lat,pos.lng],speed>60?15:speed>30?16:17,{animate:true});
   cekKeluarRute(pos);
   const kunci=navStepIdx;
   if(d<320&&d>=120&&!navAnnounced[kunci+'-300']){navAnnounced[kunci+'-300']=1;if(!navMute)speak('Dalam '+fmtJarak(d)+', '+instruksi(step).toLowerCase()+'.');}
@@ -1010,7 +996,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v9)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v10)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
