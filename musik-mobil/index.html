@@ -990,6 +990,40 @@ function pengingatIstirahat(menit){
   status('Pengingat istirahat '+menit+' menit aktif.');
 }
 $('btnTrip').onclick=briefingPerjalanan;
+
+/* ---------- Cerita tempat dan asisten harian ---------- */
+async function ceritaTempat(){
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  if(!pin){speak('Aktifkan AI dulu ya, Bos.');return;}
+  orbState('thinking','Mencari cerita...');
+  const pos=myPos||{lat:-7.566,lng:110.816};
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/cerita',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,lat:pos.lat,lng:pos.lng})
+    });
+    const d=await r.json();orbState('','Bicara perintah');
+    if(d.cerita){speak(d.cerita);status(d.cerita);}
+    else speak('Ceritanya belum ketemu, Bos.');
+  }catch(e){orbState('','Bicara perintah');speak('Ceritanya gagal kubaca, Bos.');}
+}
+async function obrolJarvis(teks){
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  if(!pin)return false;
+  orbState('thinking','Berpikir...');
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/obrol',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,teks})
+    });
+    const d=await r.json();orbState('','Bicara perintah');
+    if(d.pesan){speak(d.pesan);status(d.pesan);return true;}
+  }catch(e){orbState('','Bicara perintah');}
+  return false;
+}
+function pengingatSuara(teks,menit){
+  setTimeout(()=>{speak('Bos, pengingat: '+teks+'.');status('Pengingat: '+teks);},menit*60000);
+  speak('Siap, Bos. Kuingatkan '+teks+' dalam '+menit+' menit.');
+  status('Pengingat "'+teks+'" dalam '+menit+' menit.');
+}
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
 const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
@@ -1083,6 +1117,10 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  if(/cerita.*(tempat|daerah|sini)|sejarah.*(sini|daerah)/i.test(teksAwal)){ceritaTempat();return;}
+  const ingatM=teksAwal.match(/ingatkan (?:aku )?(.+?) (\d+) menit/i);
+  if(ingatM&&!/istirahat/i.test(teksAwal)){pengingatSuara(ingatM[1],parseInt(ingatM[2],10));return;}
+  if(/jam berapa/i.test(teksAwal)){const n=new Date();speak('Sekarang jam '+String(n.getHours()).padStart(2,'0')+'.'+String(n.getMinutes()).padStart(2,'0')+', Bos.');return;}
   if(/cuaca|briefing|mode perjalanan/i.test(teksAwal)){briefingPerjalanan();return;}
   if(/ingat parkir|simpan parkir|parkirku di sini/i.test(teksAwal)){ingatParkir();return;}
   if(/antar ke parkir|balik ke parkir|parkirku di mana/i.test(teksAwal)){keParkir();return;}
@@ -1110,6 +1148,7 @@ function handleAiResult(d,raw){
     else if(d.aksi==='shuffle')$('btnShuffle').click();
     else if(d.aksi==='repeat')$('btnRepeat').click();
   };
+  if(d.aksi==='say'){obrolJarvis(d.teks||raw||'').then(ok=>{if(!ok&&d.pesan)speak(d.pesan);});return;}
   if(d.aksi==='dj'){mulaiDj(d.query||d.teks||raw||'santai');return;}
   if(d.aksi==='maps'){arahkanKe(d.tujuan||d.query||d.teks||raw||'');return;}
   if(d.aksi==='pilih'&&d.nomor&&pendingOptions[d.nomor-1]){pickOption(d.nomor-1);return;}
@@ -1295,7 +1334,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v21)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v22)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
