@@ -240,6 +240,14 @@ function playItem(id){
     const load=()=>{
       if(it.type==='playlist'){ytPlayer.loadPlaylist({list:it.playlistId,listType:'playlist',index:0});}
       else{ytPlayer.loadVideoById(it.videoId);}
+      try{ytPlayer.unMute();ytPlayer.setVolume(100);ytPlayer.playVideo();}catch(e){}
+      [600,1600,3000].forEach(ms=>setTimeout(()=>{
+        try{
+          const st=ytPlayer.getPlayerState();
+          if(st!==1&&currentId===id){ytPlayer.playVideo();}
+          if(ms===3000&&st!==1&&currentId===id)status('Lagunya siap, ketuk tombol putar kuning sekali untuk mulai: '+it.title);
+        }catch(e){}
+      },ms));
       status('Memutar di dalam web ini: '+it.title);
     };
     if(ytReady&&ytPlayer)load();else{ytPending=load;status('Menyiapkan player YouTube di dalam web...');}
@@ -705,7 +713,28 @@ async function startRecording(){
   recTimer=setTimeout(()=>{if(recorder&&recorder.state==='recording')recorder.stop();},6000);
 }
 const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+/* iPhone mengunci suara dan putar otomatis sampai ada ketukan pengguna.
+   Buka kuncinya di ketukan tombol bicara, supaya bicara balik dan lagu
+   yang datang sesudah proses AI tetap boleh bunyi sendiri. */
+let audioUnlocked=false;
+function unlockAudio(){
+  if(audioUnlocked)return;audioUnlocked=true;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(AC){const ctx=new AC();ctx.resume();const o=ctx.createOscillator();const g=ctx.createGain();g.gain.value=0;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+0.05);}
+  }catch(e){}
+  try{
+    if('speechSynthesis' in window){
+      const u=new SpeechSynthesisUtterance(' ');
+      u.volume=0;u.lang='id-ID';
+      speechSynthesis.speak(u);
+    }
+  }catch(e){}
+  try{audio.play().then(()=>audio.pause()).catch(()=>{});}catch(e){}
+  try{if(ytPlayer&&ytReady){ytPlayer.playVideo();setTimeout(()=>{if(!playing)ytPlayer.pauseVideo();},120);}}catch(e){}
+}
 function startVoice(){
+  unlockAudio();
   /* iPhone punya pengenal suara di kertas, tapi tidak pernah memberi hasil
      untuk halaman web. Paksa jalur rekaman ke Gemini di iOS. */
   if(IS_IOS||!SR){startRecording();return;}
@@ -725,7 +754,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v4)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v5)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
