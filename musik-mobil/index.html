@@ -704,8 +704,11 @@ async function startRecording(){
   status('Merekam, bicara sekarang. Ketuk tombol suara lagi bila sudah selesai, atau tunggu enam detik.');
   recTimer=setTimeout(()=>{if(recorder&&recorder.state==='recording')recorder.stop();},6000);
 }
+const IS_IOS=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 function startVoice(){
-  if(!SR){startRecording();return;}
+  /* iPhone punya pengenal suara di kertas, tapi tidak pernah memberi hasil
+     untuk halaman web. Paksa jalur rekaman ke Gemini di iOS. */
+  if(IS_IOS||!SR){startRecording();return;}
   if(listening&&rec){rec.stop();return;}
   if('speechSynthesis' in window)speechSynthesis.cancel();
   rec=new SR();
@@ -722,7 +725,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v3)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v4)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
