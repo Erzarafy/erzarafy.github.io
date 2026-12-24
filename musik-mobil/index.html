@@ -131,6 +131,7 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
   <a class="wa" href="https://wa.me/hatch/link" target="_blank" rel="noopener">Atau bicara langsung ke Budi lewat WhatsApp</a>
   <button class="wa" id="btnAi" style="background:none;border:0;cursor:pointer;font:inherit">Aktifkan AI Gemini untuk perintah bebas</button>
   <button class="wa" id="btnDj" style="background:none;border:0;cursor:pointer;font:inherit">Mode DJ Jarvis: mati</button>
+  <button class="wa" id="btnGame" style="background:none;border:0;cursor:pointer;font:inherit">Main tebak lagu dan kuis</button>
   <button class="wa" id="btnTts" style="background:none;border:0;cursor:pointer;font:inherit">Suara AI bicara balik: nyala</button>
   <div id="options" style="display:none;margin:14px 0"></div>
 
@@ -887,6 +888,59 @@ $('btnDj').onclick=()=>{
   if(djOn){djOn=false;refreshDjBtn();speak('Mode DJ mati, Bos.');status('Mode DJ mati.');}
   else mulaiDj('santai buat nyetir malam');
 };
+
+/* ---------- Tebak lagu dan kuis ---------- */
+let game=null,skor=parseInt(localStorage.getItem('musik-mobil-skor')||'0',10);
+function tambahSkor(n){skor+=n;localStorage.setItem('musik-mobil-skor',String(skor));}
+function tebakLagu(){
+  const kandidat=items.filter(i=>i.type!=='playlist');
+  if(kandidat.length<2){speak('Daftar lagumu masih kurang, Bos. Impor atau cari beberapa lagu dulu ya.');status('Tebak lagu butuh minimal dua lagu di daftar.');return;}
+  const it=kandidat[Math.floor(Math.random()*kandidat.length)];
+  game={jenis:'lagu',jawaban:it.title,soal:'Lagu apa ini?'};
+  speakThen('Siap, Bos. Tebak lagu ini, dengarkan baik-baik. Ketuk orb dan jawab judul atau penyanyinya.',()=>{
+    playItem(it.id);
+    setTimeout(()=>{if(game&&game.jenis==='lagu'){pauseCurrent();speak('Nah, lagu apa itu, Bos? Ketuk orb dan jawab.');}},15000);
+  });
+  status('Tebak lagu jalan. Skor kamu '+skor+'. Ketuk orb untuk menjawab.');
+}
+async function mulaiKuis(){
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  if(!pin){speak('Aktifkan AI dulu ya, Bos.');return;}
+  orbState('thinking','Menyiapkan kuis...');
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/kuis',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,topik:'umum dan Indonesia'})
+    });
+    const d=await r.json();
+    if(!d.soal)throw new Error('kosong');
+    game={jenis:'kuis',jawaban:d.jawaban,soal:d.soal,petunjuk:d.petunjuk||''};
+    orbState('','Bicara perintah');
+    speak('Kuis dimulai, Bos. '+d.soal+' Ketuk orb dan jawab, atau bilang petunjuk kalau menyerah.');
+    status('Kuis: '+d.soal+' Skor kamu '+skor);
+  }catch(e){orbState('','Bicara perintah');speak('Kuisnya gagal disiapkan, Bos. Coba lagi ya.');}
+}
+async function nilaiJawaban(teks){
+  const g=game;game=null;
+  if(/petunjuk|menyerah|nggak tahu|tidak tahu|gak tahu/i.test(teks)){
+    speak('Jawabannya '+g.jawaban+', Bos. Skor kamu tetap '+skor+'. Bilang kuis lagi kalau mau lanjut.');
+    status('Jawaban: '+g.jawaban+'. Skor '+skor);
+    return;
+  }
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  orbState('thinking','Menilai jawaban...');
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/nilai',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pin,soal:g.soal,jawaban:g.jawaban,teks})
+    });
+    const d=await r.json();
+    orbState('','Bicara perintah');
+    if(d.benar){tambahSkor(10);speak((d.pesan||'Benar, Bos.')+' Skor kamu '+skor+'.');}
+    else speak((d.pesan||'Belum tepat, Bos.')+' Jawabannya '+g.jawaban+'. Skor kamu '+skor+'.');
+    status((d.benar?'Benar! ':'Jawaban: '+g.jawaban+'. ')+'Skor '+skor);
+  }catch(e){orbState('','Bicara perintah');speak('Penilaiannya gagal, Bos. Jawabannya '+g.jawaban+'.');}
+}
+$('btnGame').onclick=()=>{if(Math.random()<0.5)tebakLagu();else mulaiKuis();};
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
 const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
@@ -978,7 +1032,11 @@ async function aiCommand(raw){
 refreshAiBtn();
 function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
-  const teksVol=String(d.teks||raw||'').toLowerCase();
+  const teksAwal=String(d.teks||raw||'');
+  if(game){nilaiJawaban(teksAwal);return;}
+  if(/tebak lagu/i.test(teksAwal)){tebakLagu();return;}
+  if(/\bkuis\b/i.test(teksAwal)){mulaiKuis();return;}
+  const teksVol=teksAwal.toLowerCase();
   const volAngka=teksVol.match(/volume\s*(\d{1,3})/);
   if(d.aksi==='volume'||volAngka||/\b(volume|suara)\b/.test(teksVol)&&/\b(naik|turun|besar|kecil|keras|pelan|bisukan|mute)\b/.test(teksVol)){
     if(typeof d.volume==='number'&&d.volume>=0&&d.volume<=100)setVolume(d.volume,true);
@@ -1183,7 +1241,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v19)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v20)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
