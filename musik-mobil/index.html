@@ -120,6 +120,23 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
   .nav{padding:8px 10px calc(8px + env(safe-area-inset-bottom))}
   .nav i{font-size:17px;margin-bottom:1px}
 }
+
+/* ---------- Lagu tampil tulisan estetik, tanpa preview YouTube ---------- */
+.stage.yt #yt{display:block;opacity:.01;pointer-events:none}
+.stage.yt .art{display:flex}
+.stage .art{z-index:2}
+.stage .art b{font-size:30px;letter-spacing:-.5px;text-shadow:0 2px 24px rgba(34,211,238,.35)}
+.marquee{overflow:hidden;white-space:nowrap;position:relative;margin-top:8px;mask-image:linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)}
+.marquee span{display:inline-block;padding-right:48px;animation:jalanTeks 14s linear infinite;color:#a5f3fc;font-size:14px;letter-spacing:2px;text-transform:uppercase}
+@keyframes jalanTeks{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.eq{display:flex;gap:4px;align-items:flex-end;height:22px;margin-bottom:14px}
+.eq i{width:4px;border-radius:99px;background:linear-gradient(180deg,#67e8f9,#0284c7);animation:eqNaik .7s ease-in-out infinite alternate}
+.eq i:nth-child(1){height:40%;animation-delay:0s}.eq i:nth-child(2){height:85%;animation-delay:.15s}
+.eq i:nth-child(3){height:60%;animation-delay:.3s}.eq i:nth-child(4){height:100%;animation-delay:.1s}
+.eq i:nth-child(5){height:50%;animation-delay:.25s}.eq i:nth-child(6){height:75%;animation-delay:.05s}
+.eq i:nth-child(7){height:45%;animation-delay:.35s}
+@keyframes eqNaik{from{transform:scaleY(.45)}to{transform:scaleY(1)}}
+body:not(.playing) .eq i{animation-play-state:paused;transform:scaleY(.35)}
 </style>
 </head>
 <body>
@@ -130,7 +147,7 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
 
   <div class="now">
     <div class="stage" id="stage">
-      <div class="art" id="art"><b id="nowTitle">Belum ada lagu</b><span id="nowSub">Impor dari YouTube atau upload MP3 kamu</span></div>
+      <div class="art" id="art"><div class="eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><b id="nowTitle">Belum ada lagu</b><div class="marquee"><span id="nowSub">Impor dari YouTube atau upload MP3 kamu</span></div></div>
       <div id="yt"></div>
     </div>
     <div class="bar" id="bar"><i id="fill"></i></div>
@@ -279,7 +296,7 @@ async function removeItem(id){
 
 /* ---------- player umum ---------- */
 function fmt(sec){if(!isFinite(sec)||sec<0)return'0:00';sec=Math.floor(sec);return Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');}
-function setPlayingUI(){ $('btnPlay').textContent=playing?'❚❚':'▶'; }
+function setPlayingUI(){ $('btnPlay').textContent=playing?'❚❚':'▶'; document.body.classList.toggle('playing',playing); }
 function current(){return items.find(i=>i.id===currentId)||null;}
 function stopAll(){
   playing=false;setPlayingUI();clearInterval(tick);
@@ -306,9 +323,9 @@ function pasangMediaSession(it){
 function showNow(it){
   pasangMediaSession(it);
   $('nowTitle').textContent=it.title;
-  $('nowSub').textContent=it.sub;
+  const teksJalan=(it.title+'  •  '+it.sub+'  •  ');$('nowSub').textContent=teksJalan+teksJalan;
   const art=$('art');
-  art.style.backgroundImage=it.thumb?'url('+it.thumb+')':'';
+  art.style.backgroundImage='';
   document.title='▶ '+it.title+' · Musik Mobil';
 }
 function startTick(getCur,getDur){
@@ -1387,7 +1404,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v26)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v27)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
