@@ -659,13 +659,39 @@ $('navFollow').onclick=()=>{navFollow=!navFollow;$('navFollow').textContent='Iku
 async function mulaiNavigasi(tujuan){
   navTujuan=tujuan;
   status('Mencari '+tujuan+' dan menghitung rute...');
-  let tujuanPos=null;
+  let tujuanPos=null,namaResmi=tujuan;
+  const dekat=myPos||{lat:-7.566,lng:110.816};
+  const kandidat=[];
+  const tambah=(lat,lng,nama)=>{if(isFinite(lat)&&isFinite(lng))kandidat.push({lat,lng,nama:nama||tujuan,jarak:jarakM(dekat,{lat,lng})});};
   try{
-    const q=encodeURIComponent(tujuan);
-    const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&q='+q);
+    const r=await fetch('https://photon.komoot.io/api/?limit=5&lat='+dekat.lat+'&lon='+dekat.lng+'&q='+encodeURIComponent(tujuan+' Solo'));
     const d=await r.json();
-    if(d&&d.length)tujuanPos={lat:parseFloat(d[0].lat),lng:parseFloat(d[0].lon)};
+    (d.features||[]).forEach(f=>tambah(f.geometry.coordinates[1],f.geometry.coordinates[0],f.properties.name));
   }catch(e){}
+  if(!kandidat.some(k=>k.jarak<60000)){
+    for(const q of [tujuan,tujuan+' Solo',tujuan+' Surakarta']){
+      try{
+        const r=await fetch('https://nominatim.openstreetmap.org/search?format=json&limit=3&q='+encodeURIComponent(q));
+        const d=await r.json();
+        (d||[]).forEach(x=>tambah(parseFloat(x.lat),parseFloat(x.lon),x.name||tujuan));
+      }catch(e){}
+      if(kandidat.some(k=>k.jarak<60000))break;
+    }
+  }
+  kandidat.sort((a,b)=>a.jarak-b.jarak);
+  if(kandidat.length&&kandidat[0].jarak<60000){tujuanPos=kandidat[0];namaResmi=kandidat[0].nama||tujuan;}
+  if(!tujuanPos){
+    try{
+      const pin=localStorage.getItem('musik-mobil-pin')||'';
+      const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/tempat',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({pin,teks:tujuan,lat:dekat.lat,lng:dekat.lng})
+      });
+      const d=await r.json();
+      if(d.yakin){tujuanPos={lat:d.lat,lng:d.lng};namaResmi=d.nama||tujuan;}
+    }catch(e){}
+  }
+  tujuan=namaResmi;navTujuan=tujuan;
   if(!tujuanPos){
     status('Tempatnya tidak ketemu di peta. Coba sebut nama tempat dan kotanya lebih lengkap.');
     speak('Tempatnya tidak ketemu, coba sebut nama dan kotanya lebih lengkap ya.');
@@ -984,7 +1010,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v8)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v9)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
