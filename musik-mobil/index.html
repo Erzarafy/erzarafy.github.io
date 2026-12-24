@@ -722,11 +722,11 @@ async function mulaiNavigasi(tujuan){
   navTujuanPos=tujuanPos;
   pasangRute(route,routes);
   $('mapTitle').textContent='Navigasi ke '+tujuan;
-  $('mapOpen').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+myPos.lat+','+myPos.lng+'&destination='+encodeURIComponent(tujuan);
+  $('mapOpen').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+myPos.lat+','+myPos.lng+'&destination='+tujuanPos.lat+','+tujuanPos.lng;
   $('mapCard').style.display='block';
   gambarRute(route,tujuanPos);
   $('mapCard').scrollIntoView({behavior:'smooth',block:'start'});
-  speak('Siap, navigasi ke '+tujuan+' mulai. Jaraknya '+fmtJarak(route.distance)+', sekitar '+Math.round(route.duration/60)+' menit. Musik tetap jalan di sini.');
+  speakThen('Siap, navigasi ke '+tujuan+' mulai. Jaraknya '+fmtJarak(route.distance)+', sekitar '+Math.round(route.duration/60)+' menit. Musik tetap jalan di sini.',()=>{resumeCurrent();});
   navUpdate(myPos);
   if(navWatch!==null)navigator.geolocation.clearWatch(navWatch);
   jagaLayar();
@@ -1013,7 +1013,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v12)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v13)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
