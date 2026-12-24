@@ -342,7 +342,7 @@ window.onYouTubeIframeAPIReady=function(){
     width:'100%',height:'100%',
     playerVars:{playsinline:1,rel:0,modestbranding:1},
     events:{
-      onReady:()=>{ytReady=true;if(ytPending){const f=ytPending;ytPending=null;f();}},
+      onReady:()=>{ytReady=true;try{ytPlayer.getIframe().setAttribute('allow','autoplay; encrypted-media; picture-in-picture');}catch(e){}if(ytPending){const f=ytPending;ytPending=null;f();}},
       onStateChange:e=>{
         if(e.data===1){playing=true;setPlayingUI();
           try{const vd=ytPlayer.getVideoData();if(vd&&vd.title&&current()&&current().type==='playlist')status('Memutar: '+vd.title);}catch(err){}
@@ -1013,7 +1013,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v11)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v12)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
