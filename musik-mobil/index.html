@@ -100,6 +100,7 @@ h2{font-size:18px;margin:30px 0 6px}
   <a class="wa" href="https://wa.me/hatch/link" target="_blank" rel="noopener">Atau bicara langsung ke Budi lewat WhatsApp</a>
   <button class="wa" id="btnAi" style="background:none;border:0;cursor:pointer;font:inherit">Aktifkan AI Gemini untuk perintah bebas</button>
   <button class="wa" id="btnTts" style="background:none;border:0;cursor:pointer;font:inherit">Suara AI bicara balik: nyala</button>
+  <div id="options" style="display:none;margin:14px 0"></div>
 
   <div class="row">
     <button id="btnImpSong">＋ Impor Lagu<br>YouTube</button>
@@ -457,6 +458,15 @@ let rec=null,listening=false;
 function voiceCommand(raw){
   const t=(' '+raw.toLowerCase().trim()+' ');
   status('Kamu bilang: "'+raw+'"');
+  if(pendingOptions.length){
+    const pilih=t.match(/\b(?:nomor\s*)?(satu|dua|tiga|1|2|3|pertama|kedua|ketiga)\b/);
+    if(pilih){
+      const map={satu:0,'1':0,pertama:0,dua:1,'2':1,kedua:1,tiga:2,'3':2,ketiga:2};
+      const idx=map[pilih[1]];
+      if(idx<pendingOptions.length){pickOption(idx);return;}
+    }
+    if(/\b(batal|tidak jadi|nggak jadi|gak jadi)\b/.test(t)){showOptions([]);speak('Oke, kubatalkan.');return;}
+  }
   if(/\b(berikutnya|next|lanjut lagu|ganti lagu)\b/.test(t)){const n=peekStep(1);speakThen(n?'Berikutnya, '+n.title:'Berikutnya ya.',()=>step(1));return;}
   if(/\b(sebelumnya|previous|balik)\b/.test(t)){const n=peekStep(-1);speakThen(n?'Balik ke '+n.title:'Balik ya.',()=>step(-1));return;}
   if(/\b(jeda|pause|berhenti|stop)\b/.test(t)){if(playing)togglePlay();speak('Oke, kujeda dulu.');return;}
@@ -467,6 +477,7 @@ function voiceCommand(raw){
     const hit=items.find(i=>i.title.toLowerCase().includes(query))
       ||items.find(i=>query.split(' ').some(w=>w.length>2&&i.title.toLowerCase().includes(w)));
     if(hit){speakThen('Oke siap, kuputarkan '+hit.title,()=>playItem(hit.id));return;}
+    cariLagu(query);return;
   }
   if(/\b(putar|play|lanjut|mulai)\b/.test(t)&&!query){const c=current();speakThen(c?'Lanjut, '+c.title:'Siap, kuputar.',()=>{if(!playing)togglePlay();});return;}
   aiCommand(raw);
@@ -474,6 +485,59 @@ function voiceCommand(raw){
 
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
+const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
+let pendingOptions=[];
+function showOptions(pilihan){
+  pendingOptions=pilihan;
+  const box=$('options');box.innerHTML='';
+  box.style.display=pilihan.length?'block':'none';
+  pilihan.forEach((p,i)=>{
+    const b=document.createElement('button');
+    b.className='wa';
+    b.style.cssText='display:block;width:100%;text-align:left;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:14px 16px;margin:8px 0;cursor:pointer;font:inherit;color:inherit';
+    b.textContent=(i+1)+'. '+p.judul+' · '+p.kanal;
+    b.onclick=()=>pickOption(i);
+    box.appendChild(b);
+  });
+}
+function pickOption(i){
+  const p=pendingOptions[i];if(!p)return;
+  showOptions([]);
+  let it=items.find(x=>x.type==='youtube'&&x.videoId===p.videoId);
+  if(!it){
+    it={id:'yt-'+p.videoId,type:'youtube',videoId:p.videoId,title:p.judul,sub:'YouTube · '+p.kanal,thumb:p.thumb||''};
+    items.unshift(it);saveList();render();
+  }
+  speakThen('Oke siap, kuputarkan '+p.judul,()=>playItem(it.id));
+}
+async function cariLagu(teks){
+  if(!aiPin()){
+    status('Pencarian lagu butuh AI Gemini. Ketuk "Aktifkan AI Gemini", masukkan PIN sekali.');
+    speak('Aktifkan AI Gemini dulu ya, biar aku bisa cari lagu sendiri.');
+    return;
+  }
+  status('Kucariin lagunya: "'+teks+'"');
+  speak('Sebentar, kucariin dulu.');
+  try{
+    const r=await fetch(CARI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:aiPin(),teks})});
+    const d=await r.json().catch(()=>({}));
+    if(!r.ok){status(d.error||'Pencarian gagal');speak(d.error||'Pencariannya gagal, coba lagi ya.');return;}
+    const pilihan=d.pilihan||[];
+    if(!pilihan.length){status(d.pesan||'Tidak ketemu');speak(d.pesan||'Tidak ketemu lagunya.');return;}
+    if(d.yakin&&pilihan.length===1){
+      status(d.pesan||pilihan[0].judul);
+      pendingOptions=pilihan;pickOption(0);
+      return;
+    }
+    showOptions(pilihan);
+    status(d.pesan||'Ketemu beberapa pilihan');
+    const sebut=pilihan.map((p,i)=>['Satu','Dua','Tiga'][i]+', '+p.judul+', dari '+p.kanal).join('. ');
+    speak((d.pesan||'Ketemu beberapa pilihan.')+' '+sebut+'. Bilang nomornya, atau ketuk pilihannya.');
+  }catch(e){
+    status('Pencarian tidak terjangkau, cek koneksi internet lalu coba lagi');
+    speak('Pencariannya tidak terjangkau, cek koneksi ya.');
+  }
+}
 function aiPin(){return localStorage.getItem('musik-mobil-pin')||'';}
 function refreshAiBtn(){
   $('btnAi').textContent=aiPin()
@@ -511,6 +575,7 @@ async function aiCommand(raw){
       else if(d.aksi==='shuffle')$('btnShuffle').click();
       else if(d.aksi==='repeat')$('btnRepeat').click();
     };
+    if(d.aksi==='cari'){cariLagu(d.query||raw);return;}
     if(d.aksi==='pause'){if(playing)togglePlay();speak(d.pesan||'Oke, kujeda dulu.');}
     else if(d.pesan)speakThen(d.pesan,run);
     else run();
