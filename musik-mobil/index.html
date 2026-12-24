@@ -1092,6 +1092,21 @@ function pengingatSuara(teks,menit){
   speak('Siap, Bos. Kuingatkan '+teks+' dalam '+menit+' menit.');
   status('Pengingat "'+teks+'" dalam '+menit+' menit.');
 }
+
+/* ---------- Layar HP tetap menyala selama web dibuka ---------- */
+let screenWakeLock=null;
+async function jagaLayarNyala(){
+  try{
+    if('wakeLock' in navigator){
+      screenWakeLock=await navigator.wakeLock.request('screen');
+    }
+  }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible')jagaLayarNyala();
+});
+document.addEventListener('pointerdown',jagaLayarNyala,{once:true});
+jagaLayarNyala();
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
 const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
@@ -1404,7 +1419,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v27)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v28)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
