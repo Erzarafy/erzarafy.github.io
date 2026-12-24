@@ -1099,8 +1099,9 @@ async function jagaLayarNyala(){
   try{
     if('wakeLock' in navigator){
       screenWakeLock=await navigator.wakeLock.request('screen');
+      status('Layar dijaga tetap menyala selama web ini dibuka, Bos.');
     }
-  }catch(e){}
+  }catch(e){status('HP menolak jaga layar, Bos. Matikan kunci otomatis di pengaturan layar ya.');}
 }
 document.addEventListener('visibilitychange',()=>{
   if(document.visibilityState==='visible')jagaLayarNyala();
@@ -1419,7 +1420,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v28)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v29)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
