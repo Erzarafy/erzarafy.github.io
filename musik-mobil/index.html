@@ -110,7 +110,16 @@ h2{font-size:18px;margin:30px 0 6px}
       <div id="mapSub" style="opacity:.75;font-size:13px;margin-top:2px">Rute dari lokasimu</div>
     </div>
     <div id="navInfo" style="padding:0 16px 10px;font-size:15px;line-height:1.45"></div>
+    <div id="navAlt" style="display:none;padding:0 14px 10px;gap:8px;flex-wrap:wrap"></div>
     <div id="mapFrame" style="width:100%;height:360px;display:block;background:#dbe7f5"></div>
+    <div style="display:flex;gap:8px;padding:12px 14px 0">
+      <button id="navMute" style="flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">Panduan suara: nyala</button>
+      <button id="navFollow" style="flex:1;padding:12px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">Ikuti posisi: nyala</button>
+    </div>
+    <details style="padding:10px 16px 0">
+      <summary style="cursor:pointer;font-weight:700">Lihat semua langkah rute</summary>
+      <ol id="navSteps" style="margin:10px 0 4px 20px;line-height:1.7;font-size:14px"></ol>
+    </details>
     <div style="display:flex;gap:10px;padding:12px 14px">
       <button id="navStop" style="flex:1;padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,.25);background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer">Berhenti navigasi</button>
       <a id="mapOpen" href="#" target="_blank" rel="noopener" style="flex:1;text-align:center;padding:14px;border-radius:14px;font-weight:700;color:#8ec5ff;text-decoration:none;border:1px solid rgba(255,255,255,.25)">Buka di Google Maps</a>
@@ -520,7 +529,7 @@ function mintaLokasi(){
   );
 }
 mintaLokasi();
-let navMap=null,navLine=null,navMe=null,navDest=null,navWatch=null,navSteps=[],navStepIdx=0,navAnnounced={},navTujuan='';
+let navMap=null,navLine=null,navMe=null,navDest=null,navWatch=null,navSteps=[],navStepIdx=0,navAnnounced={},navTujuan='',navTujuanPos=null,navRoute=null,navRoutes=[],navMute=false,navFollow=true,navOffCount=0,navLastReroute=0,navWakeLock=null,navLastPos=null,navLastTime=0;
 function jarakM(a,b){
   const R=6371000,dLat=(b.lat-a.lat)*Math.PI/180,dLng=(b.lng-a.lng)*Math.PI/180;
   const x=Math.sin(dLat/2)**2+Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
@@ -539,11 +548,11 @@ function instruksi(step){
   return (arah[m.type+'-'+(m.modifier||'')]||arah[m.modifier]||'Lanjut')+jalan;
 }
 async function ambilRute(asal,tujuanPos){
-  const url='https://router.project-osrm.org/route/v1/driving/'+asal.lng+','+asal.lat+';'+tujuanPos.lng+','+tujuanPos.lat+'?overview=full&geometries=geojson&steps=true';
+  const url='https://router.project-osrm.org/route/v1/driving/'+asal.lng+','+asal.lat+';'+tujuanPos.lng+','+tujuanPos.lat+'?overview=full&geometries=geojson&steps=true&alternatives=2';
   const r=await fetch(url);
   const d=await r.json();
   if(!d.routes||!d.routes.length)throw new Error('rute tidak ketemu');
-  return d.routes[0];
+  return d.routes;
 }
 function gambarRute(route,tujuanPos){
   if(typeof L==='undefined')return;
@@ -564,7 +573,6 @@ function navUpdate(pos){
   if(navMap){
     if(!navMe)navMe=L.circleMarker([pos.lat,pos.lng],{radius:9,color:'#fff',weight:3,fillColor:'#2563eb',fillOpacity:1}).addTo(navMap);
     else navMe.setLatLng([pos.lat,pos.lng]);
-    navMap.panTo([pos.lat,pos.lng]);
   }
   while(navStepIdx<navSteps.length-1){
     const step=navSteps[navStepIdx];
@@ -576,16 +584,76 @@ function navUpdate(pos){
   const loc={lat:step.maneuver.location[1],lng:step.maneuver.location[0]};
   const d=jarakM(pos,loc);
   const sisa=navSteps.slice(navStepIdx).reduce((a,s)=>a+(s.distance||0),0);
-  $('navInfo').innerHTML='<b>'+instruksi(step)+'</b><br><span style="opacity:.75">dalam '+fmtJarak(d)+' · sisa perjalanan '+fmtJarak(sisa)+'</span>';
+  const now=Date.now();
+  let speed=0;
+  if(navLastPos&&now>navLastTime)speed=jarakM(navLastPos,pos)/((now-navLastTime)/1000)*3.6;
+  navLastPos=pos;navLastTime=now;
+  const sisaDetik=navRoute?navRoute.duration*(sisa/Math.max(1,navRoute.distance)):0;
+  const tiba=new Date(now+sisaDetik*1000);
+  const jamTiba=String(tiba.getHours()).padStart(2,'0')+'.'+String(tiba.getMinutes()).padStart(2,'0');
+  $('navInfo').innerHTML='<b>'+instruksi(step)+'</b><br><span style="opacity:.75">dalam '+fmtJarak(d)+' · sisa '+fmtJarak(sisa)+' · tiba sekitar '+jamTiba+(speed>3?' · '+Math.round(speed)+' km/jam':'')+'</span>';
+  if(navFollow&&navMap)navMap.setView([pos.lat,pos.lng],speed>60?15:speed>30?16:17,{animate:true});
+  cekKeluarRute(pos);
   const kunci=navStepIdx;
-  if(d<320&&d>=120&&!navAnnounced[kunci+'-300']){navAnnounced[kunci+'-300']=1;speak('Dalam '+fmtJarak(d)+', '+instruksi(step).toLowerCase()+'.');}
-  if(d<120&&!navAnnounced[kunci+'-100']){navAnnounced[kunci+'-100']=1;speak(instruksi(step)+' sekarang.');}
+  if(d<320&&d>=120&&!navAnnounced[kunci+'-300']){navAnnounced[kunci+'-300']=1;if(!navMute)speak('Dalam '+fmtJarak(d)+', '+instruksi(step).toLowerCase()+'.');}
+  if(d<120&&!navAnnounced[kunci+'-100']){navAnnounced[kunci+'-100']=1;if(!navMute)speak(instruksi(step)+' sekarang.');}
   if(step.maneuver.type==='arrive'&&d<60&&!navAnnounced.sampai){
     navAnnounced.sampai=1;
     speak('Kamu sampai di '+navTujuan+'. Selamat sampai, Erza.');
     status('Sampai di '+navTujuan);
   }
 }
+
+function jarakKeRute(pos){
+  if(!navRoute)return 0;
+  const coords=navRoute.geometry.coordinates;
+  let best=1e12;
+  for(let i=0;i<coords.length-1;i++){
+    const a={lat:coords[i][1],lng:coords[i][0]},b={lat:coords[i+1][1],lng:coords[i+1][0]};
+    const d=jarakM(pos,a)+jarakM(pos,b)-jarakM(a,b);
+    const approx=Math.min(jarakM(pos,a),jarakM(pos,b),Math.max(0,d/2));
+    if(approx<best)best=approx;
+  }
+  return best;
+}
+async function cekKeluarRute(pos){
+  if(!navRoute||!navTujuanPos)return;
+  const off=jarakKeRute(pos);
+  if(off>70)navOffCount++;else navOffCount=0;
+  if(navOffCount>=3&&Date.now()-navLastReroute>20000){
+    navOffCount=0;navLastReroute=Date.now();
+    if(!navMute)speak('Kamu keluar dari rute, kuhitung ulang jalannya.');
+    status('Keluar dari rute, menghitung ulang...');
+    try{
+      const routes=await ambilRute(pos,navTujuanPos);
+      pasangRute(routes[0],routes);
+      if(!navMute)speak('Rute baru siap. '+instruksi(navSteps[0])+'.');
+    }catch(e){status('Hitung ulang rute gagal, tetap ikuti peta atau buka Google Maps.');}
+  }
+}
+function pasangRute(route,routes){
+  navRoute=route;navRoutes=routes||[route];
+  navSteps=route.legs[0].steps||[];navStepIdx=0;navAnnounced={};
+  $('mapSub').textContent='Jarak '+fmtJarak(route.distance)+' · sekitar '+Math.round(route.duration/60)+' menit';
+  $('navSteps').innerHTML=navSteps.map(st=>'<li>'+instruksi(st)+' <span style="opacity:.65">('+fmtJarak(st.distance||0)+')</span></li>').join('');
+  const alt=$('navAlt');alt.innerHTML='';
+  if(navRoutes.length>1){
+    alt.style.display='flex';
+    navRoutes.forEach((r,i)=>{
+      const b=document.createElement('button');
+      b.textContent='Rute '+(i+1)+' · '+fmtJarak(r.distance)+' · '+Math.round(r.duration/60)+' mnt';
+      b.style.cssText='padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.3);background:'+(r===route?'#2563eb':'transparent')+';color:inherit;font:inherit;font-weight:700;cursor:pointer';
+      b.onclick=()=>{pasangRute(r,navRoutes);gambarRute(r,navTujuanPos);if(myPos)navUpdate(myPos);speak('Rute '+(i+1)+' dipilih, '+fmtJarak(r.distance)+'.');};
+      alt.appendChild(b);
+    });
+  }else alt.style.display='none';
+}
+async function jagaLayar(){
+  try{if('wakeLock' in navigator)navWakeLock=await navigator.wakeLock.request('screen');}catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&navWatch!==null)jagaLayar();});
+$('navMute').onclick=()=>{navMute=!navMute;$('navMute').textContent='Panduan suara: '+(navMute?'mati':'nyala');if(!navMute)speak('Panduan suara nyala.');};
+$('navFollow').onclick=()=>{navFollow=!navFollow;$('navFollow').textContent='Ikuti posisi: '+(navFollow?'nyala':'mati');if(navFollow&&myPos&&navMap)navMap.panTo([myPos.lat,myPos.lng]);};
 async function mulaiNavigasi(tujuan){
   navTujuan=tujuan;
   status('Mencari '+tujuan+' dan menghitung rute...');
@@ -612,17 +680,17 @@ async function mulaiNavigasi(tujuan){
     speak('Lokasimu belum terbaca. Izinkan akses lokasi dulu ya.');
     return;
   }
-  let route;
-  try{route=await ambilRute(myPos,tujuanPos);}
+  let routes;
+  try{routes=await ambilRute(myPos,tujuanPos);}
   catch(e){
     status('Rute ke '+tujuan+' tidak ketemu. Coba tujuan lain atau buka di Google Maps.');
     speak('Rutenya tidak ketemu, coba tujuan lain ya.');
     return;
   }
-  navSteps=route.legs[0].steps||[];
-  navStepIdx=0;navAnnounced={};
+  const route=routes[0];
+  navTujuanPos=tujuanPos;
+  pasangRute(route,routes);
   $('mapTitle').textContent='Navigasi ke '+tujuan;
-  $('mapSub').textContent='Jarak '+fmtJarak(route.distance)+' · sekitar '+Math.round(route.duration/60)+' menit';
   $('mapOpen').href='https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+myPos.lat+','+myPos.lng+'&destination='+encodeURIComponent(tujuan);
   $('mapCard').style.display='block';
   gambarRute(route,tujuanPos);
@@ -630,6 +698,7 @@ async function mulaiNavigasi(tujuan){
   speak('Siap, navigasi ke '+tujuan+' mulai. Jaraknya '+fmtJarak(route.distance)+', sekitar '+Math.round(route.duration/60)+' menit. Musik tetap jalan di sini.');
   navUpdate(myPos);
   if(navWatch!==null)navigator.geolocation.clearWatch(navWatch);
+  jagaLayar();
   navWatch=navigator.geolocation.watchPosition(
     p=>navUpdate({lat:p.coords.latitude,lng:p.coords.longitude}),
     ()=>{},
@@ -643,7 +712,7 @@ function arahkanKe(tujuan){
 }
 $('navStop').onclick=()=>{
   if(navWatch!==null&&navigator.geolocation)navigator.geolocation.clearWatch(navWatch);
-  navWatch=null;navSteps=[];
+  navWatch=null;navSteps=[];navRoute=null;if(navWakeLock){try{navWakeLock.release();}catch(e){}navWakeLock=null;}
   $('mapCard').style.display='none';
   speak('Navigasi berhenti.');
   status('Navigasi berhenti. Musik tetap jalan.');
@@ -913,7 +982,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v7)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v8)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
