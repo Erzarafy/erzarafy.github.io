@@ -1020,6 +1020,19 @@ async function tanyaKuliner(teks){
     else speak('Rekomendasinya belum ketemu, Bos.');
   }catch(e){orbState('','Bicara perintah');speak('Kulinernya gagal kucari, Bos.');}
 }
+async function tanyaHotel(teks){
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  if(!pin){speak('Aktifkan AI dulu ya, Bos.');return;}
+  orbState('thinking','Mencari hotel...');
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/hotel',{
+      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,teks})
+    });
+    const d=await r.json();orbState('','Bicara perintah');
+    if(d.pesan){speak(d.pesan);status(d.pesan);}
+    else speak('Hotelnya belum ketemu, Bos.');
+  }catch(e){orbState('','Bicara perintah');speak('Hotelnya gagal kucari, Bos.');}
+}
 async function obrolJarvis(teks){
   const pin=localStorage.getItem('musik-mobil-pin')||'';
   if(!pin)return false;
@@ -1131,6 +1144,7 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  if(/hotel|penginapan|istirahat malam|nginap|tidur di mana/i.test(teksAwal)){tanyaHotel(teksAwal);return;}
   if(/makan apa|kuliner|lapar|enaknya makan|tempat makan|makan di (manahan|jebres|solo)/i.test(teksAwal)){tanyaKuliner(teksAwal);return;}
   if(/cerita.*(tempat|daerah|sini)|sejarah.*(sini|daerah)/i.test(teksAwal)){ceritaTempat();return;}
   const ingatM=teksAwal.match(/ingatkan (?:aku )?(.+?) (\d+) menit/i);
@@ -1349,7 +1363,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v23)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v24)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
