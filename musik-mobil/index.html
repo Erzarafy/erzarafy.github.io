@@ -130,6 +130,7 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
   <button class="mic" id="btnMic"><span class="orb" id="orb"><span class="ring r1"></span><span class="ring r2"></span><span class="ring r3"></span></span><span id="orbLabel" style="font-weight:800;font-size:17px">Bicara perintah</span><small id="micHint">Ketuk, lalu bilang: "putar", "jeda", "berikutnya", atau judul lagu</small></button>
   <a class="wa" href="https://wa.me/hatch/link" target="_blank" rel="noopener">Atau bicara langsung ke Budi lewat WhatsApp</a>
   <button class="wa" id="btnAi" style="background:none;border:0;cursor:pointer;font:inherit">Aktifkan AI Gemini untuk perintah bebas</button>
+  <button class="wa" id="btnDj" style="background:none;border:0;cursor:pointer;font:inherit">Mode DJ Jarvis: mati</button>
   <button class="wa" id="btnTts" style="background:none;border:0;cursor:pointer;font:inherit">Suara AI bicara balik: nyala</button>
   <div id="options" style="display:none;margin:14px 0"></div>
 
@@ -339,6 +340,7 @@ function togglePlay(){
   }
 }
 function step(dir){
+  if(djOn&&dir>0&&items.length>1){const n=peekStep(1);if(n&&n.type!=='playlist'){speakThen(djIntroBerikutnya(n),()=>playItem(n.id));return;}}
   const it=current();
   if(it&&it.type==='playlist'&&ytPlayer&&ytReady){
     if(dir>0)ytPlayer.nextVideo();else ytPlayer.previousVideo();
@@ -837,6 +839,54 @@ $('navStop').onclick=()=>{
   status('Navigasi berhenti. Musik tetap jalan.');
 };
 
+
+/* ---------- Mode DJ Jarvis ---------- */
+let djOn=false,djMood='';
+function refreshDjBtn(){$('btnDj').textContent='Mode DJ Jarvis: '+(djOn?'nyala, '+djMood:'mati');}
+async function mulaiDj(mood){
+  const pin=localStorage.getItem('musik-mobil-pin')||'';
+  if(!pin){status('Aktifkan AI Gemini dan masukkan PIN dulu untuk Mode DJ.');speak('Aktifkan AI dulu ya, Bos.');return;}
+  djMood=mood||'santai buat nyetir';djOn=true;refreshDjBtn();
+  orbState('thinking','DJ menyusun lagu...');
+  status('DJ Jarvis menyusun antrean '+djMood+'...');
+  try{
+    const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/dj',{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({pin,mood:djMood})
+    });
+    const d=await r.json();
+    if(!d.lagu||!d.lagu.length)throw new Error('kosong');
+    const antrean=[];
+    for(const l of d.lagu){
+      try{
+        const cr=await fetch(CARI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin,teks:l.query})});
+        const cd=await cr.json();
+        if(cd.pilihan&&cd.pilihan.length){
+          const p0=cd.pilihan[0];
+          antrean.push({id:'yt-'+p0.videoId,type:'youtube',videoId:p0.videoId,title:p0.judul,sub:'DJ Jarvis · '+p0.kanal,thumb:p0.thumb});
+        }
+      }catch(e){}
+    }
+    if(!antrean.length)throw new Error('tidak ketemu');
+    antrean.forEach(a=>{if(!items.some(i=>i.id===a.id))items.unshift(a);});
+    saveList();render();
+    orbState('','Bicara perintah');
+    speakThen(d.intro+' Lagu pertama, '+antrean[0].title+'.',()=>playItem(antrean[0].id));
+    status('Mode DJ nyala: '+antrean.length+' lagu antre, suasana '+djMood);
+  }catch(e){
+    djOn=false;refreshDjBtn();orbState('','Bicara perintah');
+    status('Mode DJ gagal menyusun lagu, coba lagi sebentar.');
+    speak('Maaf Bos, DJ-nya gagal menyusun lagu. Coba lagi ya.');
+  }
+}
+function djIntroBerikutnya(it){
+  const sapa=['Berikutnya, Bos,','Lanjut, Bos,','Masih di Mode DJ, Bos. Berikutnya','Satu lagi buat perjalananmu, Bos,'];
+  return sapa[Math.floor(Math.random()*sapa.length)]+' '+it.title+'.';
+}
+$('btnDj').onclick=()=>{
+  if(djOn){djOn=false;refreshDjBtn();speak('Mode DJ mati, Bos.');status('Mode DJ mati.');}
+  else mulaiDj('santai buat nyetir malam');
+};
 /* ---------- AI Gemini lewat Worker ---------- */
 const AI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/perintah';
 const CARI_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/cari';
@@ -948,6 +998,7 @@ function handleAiResult(d,raw){
     else if(d.aksi==='shuffle')$('btnShuffle').click();
     else if(d.aksi==='repeat')$('btnRepeat').click();
   };
+  if(d.aksi==='dj'){mulaiDj(d.query||d.teks||raw||'santai');return;}
   if(d.aksi==='maps'){arahkanKe(d.tujuan||d.query||d.teks||raw||'');return;}
   if(d.aksi==='pilih'&&d.nomor&&pendingOptions[d.nomor-1]){pickOption(d.nomor-1);return;}
   if(d.aksi==='cari'){cariLagu(d.query||d.teks||raw||'');return;}
@@ -1132,7 +1183,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v18)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v19)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
