@@ -478,6 +478,17 @@ $('file').addEventListener('change',async e=>{
 
 
 /* ---------- volume ---------- */
+let gainCtx=null,gainNode=null;
+function pasangGain(){
+  if(gainNode)return;
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    gainCtx=new AC();
+    const src=gainCtx.createMediaElementSource(audio);
+    gainNode=gainCtx.createGain();
+    src.connect(gainNode);gainNode.connect(gainCtx.destination);
+  }catch(e){}
+}
 let volume=parseInt(localStorage.getItem('musik-mobil-volume')||'80',10);
 if(!isFinite(volume))volume=80;
 function setVolume(v,umumkan){
@@ -485,7 +496,8 @@ function setVolume(v,umumkan){
   localStorage.setItem('musik-mobil-volume',String(volume));
   $('vol').value=volume;
   $('volLabel').textContent=volume+'%';
-  audio.volume=volume/100;
+  audio.volume=1;
+  pasangGain();if(gainCtx&&gainCtx.state==='suspended')gainCtx.resume();if(gainNode)gainNode.gain.value=Math.pow(volume/100,1.6);
   try{if(ytPlayer&&ytReady){ytPlayer.setVolume(volume);if(volume>0)ytPlayer.unMute();}}catch(e){}
   if(umumkan)speak('Volume '+volume+' persen, Bos.');
   status('Volume '+volume+'%');
@@ -924,6 +936,7 @@ function handleAiResult(d,raw){
     else if(/\b(bisukan|mute|senyap)\b/.test(teksVol))setVolume(0,true);
     else if(/\b(naik|besar|keras|tambah)\b/.test(teksVol))setVolume(volume+20,true);
     else setVolume(volume-20,true);
+    setTimeout(()=>{if(wasPlayingBeforeRec)resumeCurrent();},600);
     return;
   }
   if(d.pesan)status(d.pesan);
@@ -945,7 +958,7 @@ function handleAiResult(d,raw){
 /* iPhone: Safari dan Chrome iOS tidak punya pengenal suara bawaan halaman web,
    jadi suara direkam lalu Gemini yang mendengarkan dan memutuskan aksinya. */
 const SUARA_URL='https://musik-mobil-ai.muhammaderza09.workers.dev/suara';
-let recorder=null,recStream=null,recChunks=[],recTimer=null;
+let recorder=null,wasPlayingBeforeRec=false,recStream=null,recChunks=[],recTimer=null;
 function blobToBase64(blob){
   return new Promise((resolve,reject)=>{
     const r=new FileReader();
@@ -1049,6 +1062,7 @@ async function startRecording(){
     return;
   }
   if('speechSynthesis' in window)speechSynthesis.cancel();
+  wasPlayingBeforeRec=playing;
   pauseCurrent();
   try{
     recStream=await navigator.mediaDevices.getUserMedia({audio:true});
@@ -1118,7 +1132,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v17)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v18)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
