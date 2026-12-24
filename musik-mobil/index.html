@@ -118,6 +118,12 @@ body{background:radial-gradient(120% 60% at 50% 0%,#0a1430 0%,#03040b 62%)}
       <button id="btnNext" aria-label="Berikutnya">⏭</button>
       <button class="mini" id="btnRepeat" title="Ulangi" aria-label="Ulangi">↻</button>
     </div>
+    <div style="display:flex;align-items:center;gap:12px;margin-top:14px">
+      <button id="volDown" aria-label="Kecilkan volume" style="background:none;border:0;color:#fff;font-size:22px;cursor:pointer;width:44px;height:44px">🔉</button>
+      <input id="vol" type="range" min="0" max="100" value="80" aria-label="Volume" style="flex:1;accent-color:#00d9ff;height:32px;cursor:pointer">
+      <button id="volUp" aria-label="Besarkan volume" style="background:none;border:0;color:#fff;font-size:22px;cursor:pointer;width:44px;height:44px">🔊</button>
+      <span id="volLabel" style="min-width:44px;text-align:right;font-weight:700">80%</span>
+    </div>
     <div class="status" id="status">Ketuk lagu di daftar, atau impor lagu pertamamu.</div>
   </div>
 
@@ -304,7 +310,7 @@ function playItem(id){
     const load=()=>{
       if(it.type==='playlist'){ytPlayer.loadPlaylist({list:it.playlistId,listType:'playlist',index:0});}
       else{ytPlayer.loadVideoById(it.videoId);}
-      try{ytPlayer.unMute();ytPlayer.setVolume(100);ytPlayer.playVideo();}catch(e){}
+      try{ytPlayer.unMute();ytPlayer.setVolume(volume);ytPlayer.playVideo();}catch(e){}
       [600,1600,3000].forEach(ms=>setTimeout(()=>{
         try{
           const st=ytPlayer.getPlayerState();
@@ -470,6 +476,24 @@ $('file').addEventListener('change',async e=>{
   if(ok)toast(ok+' lagu masuk daftar'+(skip?', '+skip+' dilewati':''));
 });
 
+
+/* ---------- volume ---------- */
+let volume=parseInt(localStorage.getItem('musik-mobil-volume')||'80',10);
+if(!isFinite(volume))volume=80;
+function setVolume(v,umumkan){
+  volume=Math.max(0,Math.min(100,Math.round(v)));
+  localStorage.setItem('musik-mobil-volume',String(volume));
+  $('vol').value=volume;
+  $('volLabel').textContent=volume+'%';
+  audio.volume=volume/100;
+  try{if(ytPlayer&&ytReady){ytPlayer.setVolume(volume);if(volume>0)ytPlayer.unMute();}}catch(e){}
+  if(umumkan)speak('Volume '+volume+' persen, Bos.');
+  status('Volume '+volume+'%');
+}
+$('vol').addEventListener('input',e=>setVolume(parseInt(e.target.value,10)));
+$('volUp').onclick=()=>setVolume(volume+10,true);
+$('volDown').onclick=()=>setVolume(volume-10,true);
+setVolume(volume);
 /* ---------- AI bicara balik ---------- */
 let ttsOn=localStorage.getItem('musik-mobil-tts')!=='off';
 function refreshTtsBtn(){$('btnTts').textContent='Suara AI bicara balik: '+(ttsOn?'nyala':'mati');}
@@ -570,6 +594,11 @@ function voiceCommand(raw){
   if(mapsM&&!/lagu/i.test(mapsM[1])){arahkanKe(mapsM[1].replace(/\b(dong|ya|bud|budi)\b/gi,'').trim());return;}
   if(/\b(berikutnya|next|lanjut lagu|ganti lagu)\b/.test(t)){const n=peekStep(1);speakThen(n?'Berikutnya, '+n.title:'Berikutnya ya.',()=>step(1));return;}
   if(/\b(sebelumnya|previous|balik)\b/.test(t)){const n=peekStep(-1);speakThen(n?'Balik ke '+n.title:'Balik ya.',()=>step(-1));return;}
+  const volM=t.match(/volume\s*(\d{1,3})/);
+  if(volM){setVolume(parseInt(volM[1],10),true);return;}
+  if(/\b(naikkan|besarkan|tambah|keraskan|naik)\b.*\b(volume|suara)\b|\b(volume|suara)\b.*\b(naik|besar|keras)\b/.test(t)){setVolume(volume+20,true);return;}
+  if(/\b(turunkan|kecilkan|kurangi|pelankan|turun)\b.*\b(volume|suara)\b|\b(volume|suara)\b.*\b(turun|kecil|pelan)\b/.test(t)){setVolume(volume-20,true);return;}
+  if(/\b(bisukan|mute|senyap)\b/.test(t)){setVolume(0,true);return;}
   if(/\b(jeda|pause|berhenti|stop)\b/.test(t)){if(playing)togglePlay();speak('Oke, kujeda dulu.');return;}
   if(/\b(acak|shuffle)\b/.test(t)){$('btnShuffle').click();speak(shuffle?'Acak nyala.':'Acak mati.');return;}
   const m=t.match(/(?:putar|putarkan|puter|play)\s+(?:lagu\s+)?(.+?)\s*$/);
@@ -1079,7 +1108,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v15)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v16)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
