@@ -206,6 +206,9 @@ body:not(.playing) .eq i{animation-play-state:paused;transform:scaleY(.35)}
   </div>
   <input type="file" id="file" accept="audio/*,.mp3,.m4a,.ogg,.wav,.flac" multiple hidden>
 
+  <h2 id="playlistku">Playlist kamu</h2>
+  <div class="row"><button id="btnBuatPlaylist">＋ Buat playlist<br>beri nama sendiri</button><button id="btnTambahKePlaylist">♪ Masukkan lagu ini<br>ke playlist</button></div>
+  <div id="daftarPlaylist"></div>
   <h2 id="lagu">Lagu kamu</h2>
   <input class="search" id="search" type="search" placeholder="Cari judul lagu">
   <div id="list"></div>
@@ -265,6 +268,47 @@ async function idbDel(id){const db=await idb();return new Promise((res,rej)=>{co
 /* ---------- daftar lagu ---------- */
 const covers={youtube:'#b91c1c',playlist:'#0f766e',upload:'#d97706'};
 const icons={youtube:'▶',playlist:'≣',upload:'♪'};
+
+/* ---------- playlist buatan Bos ---------- */
+let playlists=[];try{playlists=JSON.parse(localStorage.getItem('musik-mobil-playlist')||'[]');}catch(e){}
+let playlistAktif=null;
+function simpanPlaylist(){try{localStorage.setItem('musik-mobil-playlist',JSON.stringify(playlists));}catch(e){}}
+function renderPlaylist(){
+  const box=$('daftarPlaylist');if(!box)return;box.innerHTML='';
+  if(!playlists.length){box.innerHTML='<div class="empty">Belum ada playlist. Ketuk Buat playlist, beri nama, lalu masukkan lagu yang sedang diputar.</div>';return;}
+  playlists.forEach((pl,pi)=>{
+    const d=document.createElement('div');d.className='song';
+    const cov=document.createElement('div');cov.className='cover';cov.style.background='#0e7490';cov.textContent='≣';
+    const mid=document.createElement('div');
+    const b=document.createElement('b');b.textContent=pl.nama;
+    const sp=document.createElement('span');sp.textContent=pl.lagu.length+' lagu, ketuk untuk putar';
+    mid.append(b,sp);
+    const del=document.createElement('button');del.className='del';del.textContent='×';del.title='Hapus playlist';
+    del.onclick=e=>{e.stopPropagation();if(confirm('Hapus playlist '+pl.nama+'?')){playlists.splice(pi,1);simpanPlaylist();renderPlaylist();}};
+    d.append(cov,mid,del);
+    d.onclick=()=>putarPlaylist(pl.nama);
+    box.appendChild(d);
+  });
+}
+function buatPlaylist(nama){
+  nama=String(nama||'').trim();if(!nama)return null;
+  let pl=playlists.find(x=>x.nama.toLowerCase()===nama.toLowerCase());
+  if(!pl){pl={nama,lagu:[]};playlists.push(pl);simpanPlaylist();renderPlaylist();}
+  return pl;
+}
+function tambahKePlaylist(nama,it){
+  const pl=buatPlaylist(nama);if(!pl||!it)return false;
+  if(!pl.lagu.some(x=>x.id===it.id))pl.lagu.push({id:it.id,judul:it.title});
+  simpanPlaylist();renderPlaylist();return true;
+}
+function putarPlaylist(nama){
+  const pl=playlists.find(x=>x.nama.toLowerCase()===String(nama||'').toLowerCase());
+  if(!pl){speak('Playlist '+nama+' tidak ketemu, Bos. Playlistmu: '+playlists.map(x=>x.nama).join(', '));return;}
+  const ada=pl.lagu.filter(x=>items.some(i=>i.id===x.id));
+  if(!ada.length){speak('Playlist '+pl.nama+' masih kosong, Bos. Putar lagu lalu bilang masukkan ke playlist '+pl.nama+'.');return;}
+  playlistAktif=pl.nama;
+  speakThen('Siap, Bos. Kuputarkan playlist '+pl.nama+', '+ada.length+' lagu.',()=>playItem(ada[0].id));
+}
 function render(){
   const q=($('search').value||'').toLowerCase();
   const list=$('list');list.innerHTML='';
@@ -390,6 +434,15 @@ function step(dir){ if(dir>0&&current())catatLewat(current());
     return;
   }
   if(!items.length)return;
+  if(playlistAktif){
+    const pl=playlists.find(x=>x.nama===playlistAktif);
+    const ada=pl?pl.lagu.filter(x=>items.some(i=>i.id===x.id)):[];
+    if(ada.length){
+      let pi=ada.findIndex(x=>x.id===currentId);
+      pi=(pi+dir+ada.length)%ada.length;
+      playItem(ada[pi].id);return;
+    }
+  }
   let idx=items.findIndex(i=>i.id===currentId);
   if(shuffle&&items.length>1){let n;do{n=Math.floor(Math.random()*items.length);}while(n===idx);idx=n;}
   else idx=(idx+dir+items.length)%items.length;
@@ -1069,6 +1122,9 @@ function pengingatIstirahat(menit){
   status('Pengingat istirahat '+menit+' menit aktif.');
 }
 $('btnTrip').onclick=briefingPerjalanan;
+$('btnBuatPlaylist').onclick=()=>{const n=prompt('Nama playlist baru, misalnya Nyetir Malam atau Galau 2000an');if(n){buatPlaylist(n);speak('Playlist '+n.trim()+' kubuat, Bos. Putar lagu lalu ketuk Masukkan lagu ini ke playlist.');}};
+$('btnTambahKePlaylist').onclick=()=>{const it=current();if(!it){speak('Putar dulu lagunya, Bos, baru masukkan ke playlist.');return;}const daftar=playlists.map(x=>x.nama).join(', ');const n=prompt('Masukkan "'+it.title+'" ke playlist mana?'+(daftar?' Playlistmu: '+daftar+'. Ketik nama baru juga boleh.':''));if(n&&tambahKePlaylist(n,it))speak('Berhasil, Bos. '+it.title+' masuk playlist '+n.trim()+'.');};
+renderPlaylist();
 
 /* ---------- Cerita tempat dan asisten harian ---------- */
 async function ceritaTempat(){
@@ -1245,7 +1301,7 @@ async function aiCommand(raw){
     const cur=items.find(i=>i.id===currentId);
     const r=await fetch(AI_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
       pin:aiPin(),teks:raw,sekarang:cur?cur.title:'',
-      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
+      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type})),playlist:playlists.map(x=>({nama:x.nama,jumlah:x.lagu.length}))
     })});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){status(d.error||'AI gagal menjawab, coba lagi');speak(d.error||'AI gagal menjawab, coba lagi ya.');return;}
@@ -1259,6 +1315,13 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  const mPutarPl=teksAwal.match(/putar(?:kan)? playlist (.+)/i);
+  if(mPutarPl){putarPlaylist(mPutarPl[1].trim());return;}
+  const mBuatPl=teksAwal.match(/buat(?:kan)? playlist (.+)/i);
+  if(mBuatPl){buatPlaylist(mBuatPl[1].trim());speak('Playlist '+mBuatPl[1].trim()+' kubuat, Bos.');return;}
+  const mMasukPl=teksAwal.match(/masukkan (?:lagu ini )?ke playlist (.+)/i);
+  if(mMasukPl){const it=current();if(it&&tambahKePlaylist(mMasukPl[1].trim(),it))speak('Berhasil, Bos. Lagu ini masuk playlist '+mMasukPl[1].trim()+'.');else speak('Putar dulu lagunya, Bos.');return;}
+  if(/playlist apa saja|daftar playlist|playlistku apa/i.test(teksAwal)){speak(playlists.length?'Playlistmu ada '+playlists.length+', Bos: '+playlists.map(x=>x.nama+' isi '+x.lagu.length+' lagu').join(', ')+'.':'Belum ada playlist, Bos. Bilang buat playlist lalu namanya.');return;}
   if(/salah lagu|bukan ini|bukan yang ini/i.test(teksAwal)){if(permintaanLaguTerakhir){speak('Maaf, Bos. Kucari ulang, pilih nomor yang benar ya.');cariLagu(permintaanLaguTerakhir+' versi resmi penyanyi aslinya');}else speak('Sebut judul dan penyanyinya ya, Bos.');return;}
   if(/lagu favorit|favoritku/i.test(teksAwal)){putarFavorit();return;}
   if(/putar yang kemarin|lagu kemarin|terakhir kudengar/i.test(teksAwal)){putarKemarin();return;}
@@ -1296,6 +1359,7 @@ function handleAiResult(d,raw){
     else if(d.aksi==='repeat')$('btnRepeat').click();
   };
   if(d.aksi==='say'){obrolJarvis(d.teks||raw||'').then(ok=>{if(!ok&&d.pesan)speak(d.pesan);});return;}
+  if(d.aksi==='playlist'){putarPlaylist(d.query||'');return;}
   if(d.aksi==='dj'){mulaiDj(d.query||d.teks||raw||'santai');return;}
   if(d.aksi==='maps'){arahkanKe(d.tujuan||d.query||d.teks||raw||'');return;}
   if(d.aksi==='pilih'&&d.nomor&&pendingOptions[d.nomor-1]){pickOption(d.nomor-1);return;}
@@ -1374,7 +1438,7 @@ async function kirimRekaman(blob,mime){
       pin:aiPin(),audio,mime:mimeKirim,
       sekarang:cur?cur.title:'',
       opsi:pendingOptions.map((p,i)=>(i+1)+'. '+p.judul+' · '+p.kanal).join(' | '),
-      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type}))
+      lagu:items.map(i=>({id:i.id,judul:i.title,jenis:i.type})),playlist:playlists.map(x=>({nama:x.nama,jumlah:x.lagu.length}))
     })});
     const d=await r.json().catch(()=>({}));
     if(!r.ok){status((d.error||'AI gagal dengar')+' | '+(d.detail||'').slice(0,180));speak(d.error||'Aku gagal dengar, coba lagi ya.');return;}
@@ -1481,7 +1545,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v33)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v34)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
