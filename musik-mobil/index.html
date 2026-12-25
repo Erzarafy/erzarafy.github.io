@@ -339,7 +339,7 @@ function startTick(getCur,getDur){
 
 function playItem(id){
   const it=items.find(i=>i.id===id);if(!it)return;
-  currentId=id;showNow(it);render();
+  currentId=id;showNow(it);render();catatPutar(it);
   if(it.type==='upload'){
     if(ytPlayer&&ytReady){try{ytPlayer.stopVideo();}catch(e){}}
     $('stage').classList.remove('yt');
@@ -382,7 +382,7 @@ function togglePlay(){
     if(st===1){ytPlayer.pauseVideo();}else{ytPlayer.playVideo();}
   }
 }
-function step(dir){
+function step(dir){ if(dir>0&&current())catatLewat(current());
   if(djOn&&dir>0&&items.length>1){const n=peekStep(1);if(n&&n.type!=='playlist'){speakThen(djIntroBerikutnya(n),()=>playItem(n.id));return;}}
   const it=current();
   if(it&&it.type==='playlist'&&ytPlayer&&ytReady){
@@ -883,6 +883,43 @@ $('navStop').onclick=()=>{
 };
 
 
+
+/* ---------- Ingat selera dan riwayat lagu ---------- */
+let riwayat={};
+try{riwayat=JSON.parse(localStorage.getItem('musik-mobil-riwayat')||'{}');}catch(e){riwayat={};}
+function simpanRiwayat(){localStorage.setItem('musik-mobil-riwayat',JSON.stringify(riwayat));}
+function catatPutar(it){
+  if(!it||it.type==='playlist')return;
+  const r=riwayat[it.id]||{judul:it.title,putar:0,lewat:0,terakhir:0};
+  r.judul=it.title;r.putar++;r.terakhir=Date.now();riwayat[it.id]=r;simpanRiwayat();
+}
+function catatLewat(it){
+  if(!it||it.type==='playlist')return;
+  const r=riwayat[it.id]||{judul:it.title,putar:0,lewat:0,terakhir:0};
+  r.lewat++;riwayat[it.id]=r;simpanRiwayat();
+}
+function laguFavorit(){
+  const daftar=Object.entries(riwayat).map(([id,r])=>({id,...r,skor:r.putar*2-r.lewat}))
+    .filter(r=>items.some(i=>i.id===r.id)).sort((a,b)=>b.skor-a.skor);
+  return daftar;
+}
+function teksSelera(){
+  const f=laguFavorit().slice(0,5);
+  return f.length?f.map(r=>r.judul+' diputar '+r.putar+' kali').join(', '):'';
+}
+function putarFavorit(){
+  const f=laguFavorit();
+  if(!f.length){speak('Seleramu belum terbaca, Bos. Putar beberapa lagu dulu, nanti kuingat mana favoritmu.');return;}
+  const it=items.find(i=>i.id===f[0].id);
+  speakThen('Favoritmu sejauh ini '+it.title+', Bos. Kuputarkan.',()=>playItem(it.id));
+}
+function putarKemarin(){
+  const daftar=Object.entries(riwayat).map(([id,r])=>({id,...r}))
+    .filter(r=>items.some(i=>i.id===r.id)).sort((a,b)=>b.terakhir-a.terakhir);
+  if(!daftar.length){speak('Belum ada riwayat lagu, Bos.');return;}
+  const it=items.find(i=>i.id===daftar[0].id);
+  speakThen('Terakhir kamu dengar '+it.title+', Bos. Kuputarkan lagi.',()=>playItem(it.id));
+}
 /* ---------- Mode DJ Jarvis ---------- */
 let djOn=false,djMood='';
 function refreshDjBtn(){$('btnDj').textContent='Mode DJ Jarvis: '+(djOn?'nyala, '+djMood:'mati');}
@@ -895,7 +932,7 @@ async function mulaiDj(mood){
   try{
     const r=await fetch('https://musik-mobil-ai.muhammaderza09.workers.dev/dj',{
       method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({pin,mood:djMood})
+      body:JSON.stringify({pin,mood:djMood,selera:teksSelera()})
     });
     const d=await r.json();
     if(!d.lagu||!d.lagu.length)throw new Error('kosong');
@@ -1220,6 +1257,8 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  if(/lagu favorit|favoritku/i.test(teksAwal)){putarFavorit();return;}
+  if(/putar yang kemarin|lagu kemarin|terakhir kudengar/i.test(teksAwal)){putarKemarin();return;}
   if(/hotel|penginapan|istirahat malam|nginap|tidur di mana/i.test(teksAwal)){tanyaHotel(teksAwal);return;}
   if(/makan apa|kuliner|lapar|enaknya makan|tempat makan|makan di (manahan|jebres|solo)/i.test(teksAwal)){tanyaKuliner(teksAwal);return;}
   if(/cerita.*(tempat|daerah|sini)|sejarah.*(sini|daerah)/i.test(teksAwal)){ceritaTempat();return;}
@@ -1439,7 +1478,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v30)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v31)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
