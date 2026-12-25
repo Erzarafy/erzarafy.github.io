@@ -1192,7 +1192,8 @@ function pickOption(i){
   }
   speakThen('Oke siap, kuputarkan '+p.judul,()=>playItem(it.id));
 }
-async function cariLagu(teks){
+let permintaanLaguTerakhir='';
+async function cariLagu(teks){ permintaanLaguTerakhir=teks;
   if(!aiPin()){
     status('Pencarian lagu butuh AI Gemini. Ketuk "Aktifkan AI Gemini", masukkan PIN sekali.');
     speak('Aktifkan AI Gemini dulu ya, biar aku bisa cari lagu sendiri.');
@@ -1258,6 +1259,7 @@ function handleAiResult(d,raw){
   if(d.teks)status('Kamu bilang: "'+d.teks+'"');
   const teksAwal=String(d.teks||raw||'');
   if(game){nilaiJawaban(teksAwal);return;}
+  if(/salah lagu|bukan ini|bukan yang ini/i.test(teksAwal)){if(permintaanLaguTerakhir){speak('Maaf, Bos. Kucari ulang, pilih nomor yang benar ya.');cariLagu(permintaanLaguTerakhir+' versi resmi penyanyi aslinya');}else speak('Sebut judul dan penyanyinya ya, Bos.');return;}
   if(/lagu favorit|favoritku/i.test(teksAwal)){putarFavorit();return;}
   if(/putar yang kemarin|lagu kemarin|terakhir kudengar/i.test(teksAwal)){putarKemarin();return;}
   if(/hotel|penginapan|istirahat malam|nginap|tidur di mana/i.test(teksAwal)){tanyaHotel(teksAwal);return;}
@@ -1479,7 +1481,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v32)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v33)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
