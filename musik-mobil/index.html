@@ -209,6 +209,15 @@ body:not(.playing) .eq i{animation-play-state:paused;transform:scaleY(.35)}
   <h2 id="playlistku">Playlist kamu</h2>
   <div class="row"><button id="btnBuatPlaylist">＋ Buat playlist<br>beri nama sendiri</button><button id="btnTambahKePlaylist">♪ Masukkan lagu ini<br>ke playlist</button></div>
   <div id="daftarPlaylist"></div>
+  <div id="detailPlaylist" style="display:none;margin:14px 0;background:rgba(255,255,255,.05);border:1px solid rgba(0,217,255,.35);border-radius:20px;padding:16px">
+    <button id="btnKembaliPlaylist" style="background:none;border:0;color:#7dd3fc;font:inherit;font-weight:700;cursor:pointer;padding:0">← Semua playlist</button>
+    <h3 id="detailNama" style="margin:10px 0 2px;font-size:22px"></h3>
+    <div id="detailInfo" style="opacity:.75;font-size:13px;margin-bottom:12px"></div>
+    <div class="row"><button id="btnPutarPlaylist">▶ Putar playlist ini</button><button id="btnIsiLink">＋ Tambah lagu<br>dari link YouTube</button></div>
+    <div id="detailLagu" style="margin-top:12px"></div>
+    <p class="note" style="margin-top:10px">Tambah lagu dari daftar lagu kamu, ketuk judulnya:</p>
+    <div id="detailTambah"></div>
+  </div>
   <h2 id="lagu">Lagu kamu</h2>
   <input class="search" id="search" type="search" placeholder="Cari judul lagu">
   <div id="list"></div>
@@ -286,7 +295,7 @@ function renderPlaylist(){
     const del=document.createElement('button');del.className='del';del.textContent='×';del.title='Hapus playlist';
     del.onclick=e=>{e.stopPropagation();if(confirm('Hapus playlist '+pl.nama+'?')){playlists.splice(pi,1);simpanPlaylist();renderPlaylist();}};
     d.append(cov,mid,del);
-    d.onclick=()=>putarPlaylist(pl.nama);
+    d.onclick=()=>bukaPlaylist(pl.nama);
     box.appendChild(d);
   });
 }
@@ -300,6 +309,43 @@ function tambahKePlaylist(nama,it){
   const pl=buatPlaylist(nama);if(!pl||!it)return false;
   if(!pl.lagu.some(x=>x.id===it.id))pl.lagu.push({id:it.id,judul:it.title});
   simpanPlaylist();renderPlaylist();return true;
+}
+
+let playlistDibuka=null;
+function bukaPlaylist(nama){
+  const pl=playlists.find(x=>x.nama===nama);if(!pl)return;
+  playlistDibuka=nama;
+  $('detailPlaylist').style.display='block';
+  $('detailNama').textContent=pl.nama;
+  $('detailInfo').textContent=pl.lagu.length+' lagu di playlist ini';
+  const box=$('detailLagu');box.innerHTML='';
+  if(!pl.lagu.length)box.innerHTML='<div class="empty">Playlist ini masih kosong. Tambah lagu dari link YouTube atau dari daftar di bawah.</div>';
+  pl.lagu.forEach((x,xi)=>{
+    const it=items.find(i=>i.id===x.id);
+    const d=document.createElement('div');d.className='song';
+    const cov=document.createElement('div');cov.className='cover';cov.style.background='#155e75';cov.textContent='♪';
+    const mid=document.createElement('div');
+    const b=document.createElement('b');b.textContent=x.judul;
+    const sp=document.createElement('span');sp.textContent=it?'Ketuk untuk putar':'Lagu sudah dihapus dari daftar';
+    mid.append(b,sp);
+    const del=document.createElement('button');del.className='del';del.textContent='×';del.title='Keluarkan dari playlist';
+    del.onclick=e=>{e.stopPropagation();pl.lagu.splice(xi,1);simpanPlaylist();renderPlaylist();bukaPlaylist(nama);};
+    d.append(cov,mid,del);
+    d.onclick=()=>{if(it){playlistAktif=nama;playItem(it.id);}};
+    box.appendChild(d);
+  });
+  const tb=$('detailTambah');tb.innerHTML='';
+  items.filter(it=>it.type!=='playlist'&&!pl.lagu.some(x=>x.id===it.id)).slice(0,30).forEach(it=>{
+    const d=document.createElement('div');d.className='song';
+    const cov=document.createElement('div');cov.className='cover';cov.style.background='#334155';cov.textContent='＋';
+    const mid=document.createElement('div');
+    const b=document.createElement('b');b.textContent=it.title;
+    const sp=document.createElement('span');sp.textContent='Ketuk untuk masukkan ke '+pl.nama;
+    mid.append(b,sp);d.append(cov,mid);
+    d.onclick=()=>{tambahKePlaylist(nama,it);bukaPlaylist(nama);toast('Masuk playlist '+nama);};
+    tb.appendChild(d);
+  });
+  $('detailPlaylist').scrollIntoView({behavior:'smooth',block:'start'});
 }
 function putarPlaylist(nama){
   const pl=playlists.find(x=>x.nama.toLowerCase()===String(nama||'').toLowerCase());
@@ -1125,6 +1171,23 @@ $('btnTrip').onclick=briefingPerjalanan;
 $('btnBuatPlaylist').onclick=()=>{const n=prompt('Nama playlist baru, misalnya Nyetir Malam atau Galau 2000an');if(n){buatPlaylist(n);speak('Playlist '+n.trim()+' kubuat, Bos. Putar lagu lalu ketuk Masukkan lagu ini ke playlist.');}};
 $('btnTambahKePlaylist').onclick=()=>{const it=current();if(!it){speak('Putar dulu lagunya, Bos, baru masukkan ke playlist.');return;}const daftar=playlists.map(x=>x.nama).join(', ');const n=prompt('Masukkan "'+it.title+'" ke playlist mana?'+(daftar?' Playlistmu: '+daftar+'. Ketik nama baru juga boleh.':''));if(n&&tambahKePlaylist(n,it))speak('Berhasil, Bos. '+it.title+' masuk playlist '+n.trim()+'.');};
 renderPlaylist();
+$('btnKembaliPlaylist').onclick=()=>{$('detailPlaylist').style.display='none';playlistDibuka=null;};
+$('btnPutarPlaylist').onclick=()=>{if(playlistDibuka)putarPlaylist(playlistDibuka);};
+$('btnIsiLink').onclick=async()=>{
+  if(!playlistDibuka)return;
+  const url=prompt('Tempel link YouTube lagu yang mau dimasukkan ke playlist '+playlistDibuka);
+  if(!url)return;
+  const parsed=parseYouTube(url.trim());
+  if(!parsed||parsed.type!=='youtube'){toast('Linknya harus link satu video YouTube ya');return;}
+  toast('Mengambil judul lagunya...');
+  const meta=await ytMeta(url.trim());
+  const it={id:'yt-'+Date.now(),type:'youtube',videoId:parsed.videoId,title:(meta&&meta.title)||'Lagu YouTube',sub:((meta&&meta.author)||'YouTube')+' · diputar di dalam web ini',thumb:(meta&&meta.thumb)||('https://i.ytimg.com/vi/'+parsed.videoId+'/hqdefault.jpg')};
+  items.unshift(it);saveList();render();
+  tambahKePlaylist(playlistDibuka,it);
+  bukaPlaylist(playlistDibuka);
+  toast('Masuk playlist '+playlistDibuka);
+  speak('Berhasil, Bos. '+it.title+' masuk playlist '+playlistDibuka+'.');
+};
 
 /* ---------- Cerita tempat dan asisten harian ---------- */
 async function ceritaTempat(){
@@ -1545,7 +1608,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v34)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v35)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
