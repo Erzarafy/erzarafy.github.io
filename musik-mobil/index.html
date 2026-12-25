@@ -905,7 +905,8 @@ function laguFavorit(){
 }
 function teksSelera(){
   const f=laguFavorit().slice(0,5);
-  return f.length?f.map(r=>r.judul+' diputar '+r.putar+' kali').join(', '):'';
+  const profil='Indonesia 2000-an Kahitna Sheila On 7 Dewa 19 Slank Noah Padi Gigi Ungu, luar negeri Bryan Adams Heaven, The Marias, Coldplay, Green Day Last Night on Earth, Walking Back Home, genre serupa pop rock soft rock alternative indie pop';
+  return profil+(f.length?'. Riwayat: '+f.map(r=>r.judul+' diputar '+r.putar+' kali').join(', '):'');
 }
 function putarFavorit(){
   const f=laguFavorit();
@@ -1478,7 +1479,7 @@ function startVoice(){
 }
 $('btnMic').onclick=startVoice;
 $('navMic').onclick=e=>{e.preventDefault();window.scrollTo({top:0,behavior:'smooth'});startVoice();};
-if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v31)';
+if(IS_IOS||!SR)$('micHint').textContent='Ketuk, bicara perintahmu, ketuk lagi untuk berhenti. AI yang mendengarkan. (suara v32)';
 
 /* ---------- mulai ---------- */
 $('search').addEventListener('input',render);
